@@ -133,6 +133,7 @@ footer{text-align:center;color:#7f877d;font-size:12px;margin-top:14px}
       <button role="tab" data-tab="Stats" aria-selected="true">Stats</button>
       <button role="tab" data-tab="Talents" aria-selected="false">Talents</button>
       <button role="tab" data-tab="Mantras" aria-selected="false">Mantras</button>
+      <button role="tab" data-tab="Order" aria-selected="false">Order</button>
       <button role="tab" data-tab="Summary" aria-selected="false">Summary</button>
       <button role="tab" data-tab="Share" aria-selected="false">Save &amp; share</button>
       <button role="tab" data-tab="Import" aria-selected="false">Import</button>
@@ -156,11 +157,11 @@ const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&
 const spaced=s=>String(s).replace(/([a-z])([A-Z])/g,"$1 $2");
 let D,byId={},LOCK={},b,tab="Stats",undo=[],redo=[],quote=QUOTES[Math.floor(Math.random()*QUOTES.length)];
 const fs=()=>({q:"",q2:"",all:false,hide:new Set(),open:{}}),f={Talents:fs(),Mantras:fs()},closed=new Set();
-const newBuild=()=>({stats:{},chosen:{},race:"None",oath:"None",murmur:"None",boons:["None","None"],flaws:["None","None","None"]});
+const newBuild=()=>({stats:{},chosen:{},race:"None",oath:"None",murmur:"None",boons:["None","None"],flaws:["None","None","None"],order:[]});
 const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch{return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
 
 // Share code format: LBDC1: + this JSON.
-function encode(x){return JSON.stringify({stats:x.stats,chosen:Object.keys(x.chosen).filter(k=>x.chosen[k]).sort(),race:x.race,oath:x.oath,murmur:x.murmur,boons:x.boons,flaws:x.flaws})}
+function encode(x){return JSON.stringify({stats:x.stats,chosen:Object.keys(x.chosen).filter(k=>x.chosen[k]).sort(),race:x.race,oath:x.oath,murmur:x.murmur,boons:x.boons,flaws:x.flaws,order:x.order})}
 function decode(json){
   let s;try{s=JSON.parse(json)}catch{return null}
   if(!s||typeof s!=="object")return null;
@@ -169,6 +170,7 @@ function decode(json){
   for(const id of Array.isArray(s.chosen)?s.chosen:[])if(typeof id==="string")x.chosen[id]=true;
   for(const k of["race","oath","murmur"])x[k]=typeof s[k]==="string"?s[k]:"None";
   for(const k of["boons","flaws"])x[k]=x[k].map((v,i)=>Array.isArray(s[k])&&typeof s[k][i]==="string"?s[k][i]:"None");
+  for(const o of Array.isArray(s.order)?s.order.slice(0,200):[])if(o&&ALL.includes(o.stat))x.order.push({stat:o.stat,to:Math.max(0,Math.min(CAP,Math.floor(+o.to||0)))});
   return x;
 }
 
@@ -291,6 +293,61 @@ function listPane(kind){
   </div>`;
 }
 
+// Stat order: which stat to raise to what, in order. Auto order greedily takes the card with the best
+// rarity per point it costs (never past your final stats), then fills the rest.
+const RW={Legendary:9,Rare:3,Oath:3,Murmur:3,Common:1};
+// Stats to raise (stat -> value) so card e's stat requirements are met from cur, staying within fin (null = no limit); null if fin never meets them.
+function raisesFor(e,cur,fin){
+  const cap=s=>fin?(fin[s]||0):Infinity,raise={};let cost=0;
+  for(const s in e.req||{}){if(s==="Power")continue;const n=e.req[s];if(n>cap(s))return null;if(n>(cur[s]||0)){raise[s]=n;cost+=n-(cur[s]||0)}}
+  if(e.any){
+    let best=null,bestExtra=Infinity;
+    for(const s in e.any){
+      if(s==="Power"){best=s;bestExtra=0;break}
+      if(e.any[s]<=cap(s)){const extra=Math.max(0,e.any[s]-Math.max(cur[s]||0,raise[s]||0));if(extra<bestExtra){best=s;bestExtra=extra}}
+    }
+    if(!best)return null;
+    if(bestExtra>0){raise[best]=e.any[best];cost+=bestExtra}
+  }
+  return{raise,cost};
+}
+function autoOrder(){
+  const fin=b.stats,cur={},steps=[],pending=D.cards.filter(isOn);
+  for(;;){
+    let pick=-1,pr,ps,pc;
+    pending.forEach((e,i)=>{const r=raisesFor(e,cur,fin);if(r&&r.cost>0){const sc=(RW[e.rarity]||1)/r.cost;if(pick<0||sc>ps||(sc===ps&&r.cost<pc)){pick=i;pr=r.raise;ps=sc;pc=r.cost}}});
+    if(pick<0)break;
+    for(const s of ALL)if(pr[s]){steps.push({stat:s,to:pr[s]});cur[s]=pr[s]}
+    pending.splice(pick,1);
+  }
+  for(const s of ALL)if((fin[s]||0)>(cur[s]||0))steps.push({stat:s,to:fin[s]});
+  const out=[];for(const st of steps){const l=out[out.length-1];if(l&&l.stat===st.stat)l.to=Math.max(l.to,st.to);else out.push({...st})}
+  return out;
+}
+// Per step: the build's cards whose stat requirements are first met there, rarest first.
+function orderUnlocks(steps){
+  const cur={},met=e=>{const r=raisesFor(e,cur,null);return r&&!Object.keys(r.raise).length};
+  const cards=D.cards.filter(e=>isOn(e)&&(e.req||e.any)),done=new Set(cards.filter(met));
+  return steps.map(st=>{cur[st.stat]=Math.max(cur[st.stat]||0,st.to);const u=cards.filter(e=>!done.has(e)&&met(e));u.forEach(e=>done.add(e));return u.sort((x,y)=>(RW[y.rarity]||1)-(RW[x.rarity]||1))});
+}
+let oStat="Strength",oTo=10;
+function orderPane(){
+  const steps=b.order,un=orderUnlocks(steps),cur={};let spent=0;
+  const rows=steps.map((st,i)=>{
+    const add=Math.max(0,st.to-(cur[st.stat]||0));spent+=add;cur[st.stat]=Math.max(cur[st.stat]||0,st.to);
+    const u=un[i];
+    return`<div class="kv"><span><b>${i+1}.</b> ${esc(LABEL[st.stat]||spaced(st.stat))} → <b>${st.to}</b> <small class="note">${add?`+${add}, ${spent} spent`:"already reached"}</small>${u.length?`<br><small>unlocks ${u.slice(0,4).map(e=>`<span class="r-${esc(e.rarity)}">${esc(e.name)}</span>`).join(", ")}${u.length>4?` +${u.length-4}`:""}</small>`:""}</span>
+      <span style="white-space:nowrap"><button class="ui" data-up="${i}" aria-label="Move step ${i+1} up"${i?"":" disabled"}>▲</button> <button class="ui" data-down="${i}" aria-label="Move step ${i+1} down"${i<steps.length-1?"":" disabled"}>▼</button> <button class="ui" data-rm="${i}" aria-label="Remove step ${i+1}">×</button></span></div>`;
+  }).join("");
+  const left=ALL.filter(s=>(b.stats[s]||0)>(cur[s]||0));
+  return`<div class="p"><label>Stat order</label><p class="note">The order to level your stats in. Auto Order gets your rarest picks as early as it can.</p>
+      <div class="btns"><button class="db green" id="oauto">Auto Order</button><button class="db" id="oclear">Clear</button></div></div>
+    <div class="p"><label for="ostat">Add a step</label><div class="row"><select id="ostat" style="flex:1">${ALL.map(s=>`<option value="${s}"${s===oStat?" selected":""}>${esc(LABEL[s]||spaced(s))}</option>`).join("")}</select>
+      <input type="number" id="oto" min="0" max="${CAP}" value="${oTo}" aria-label="Raise to" style="width:60px"><button class="ui" id="oadd">Add Step</button></div></div>
+    <div class="p">${rows||`<p class="empty">No steps yet. Press Auto Order, or add your own.</p>`}
+      ${steps.length&&left.length?`<p class="note" style="margin-top:6px">Not in the order yet: ${left.map(s=>`${esc(SHORT[s])} ${b.stats[s]}`).join(", ")}</p>`:""}</div>`;
+}
+
 function summaryPane(){
   const p=power(),need=neededStats(),picks=D.cards.filter(isOn);
   const needPow=Math.max(0,...picks.map(e=>(e.req&&e.req.Power)||0));
@@ -363,7 +420,7 @@ function render(){
   $("pts").className="pts"+(left<0?" over":"");$("pts").innerHTML=`<b>${left}</b> points left`;
   const a=document.activeElement,aid=a&&a.id,pos=a&&a.selectionStart,tops=[...document.querySelectorAll(".list")].map(l=>l.scrollTop);
   for(const x of $("tabs").children)x.setAttribute("aria-selected",x.dataset.tab===tab);
-  $("pane").innerHTML=tab==="Stats"?statsPane():tab==="Summary"?summaryPane():tab==="Share"?sharePane():tab==="Import"?importPane():listPane(tab);
+  $("pane").innerHTML=tab==="Stats"?statsPane():tab==="Summary"?summaryPane():tab==="Order"?orderPane():tab==="Share"?sharePane():tab==="Import"?importPane():listPane(tab);
   [...document.querySelectorAll(".list")].forEach((l,i)=>l.scrollTop=tops[i]||0);
   if(aid&&$(aid)){$(aid).focus();try{if(pos!=null)$(aid).setSelectionRange(pos,pos)}catch{}}
 }
@@ -393,6 +450,8 @@ function bind(){
     const el=ev.target;
     if(el.id==="all"){f[tab].all=el.checked;return render()}
     if(el.dataset.hide){const h=f[tab].hide;el.checked?h.delete(el.dataset.hide):h.add(el.dataset.hide);return render()}
+    if(el.id==="ostat"){oStat=el.value;return}
+    if(el.id==="oto"){oTo=Math.max(0,Math.min(CAP,Math.floor(+el.value||0)));return}
     if(["code","imp","sname","q","q2"].includes(el.id))return;
     snap();
     if(el.dataset.s)setStat(el.dataset.s,el.value);
@@ -414,6 +473,10 @@ function bind(){
     if(el.dataset.tabGo){tab=el.dataset.tabGo;return render()}
     if(el.id==="reset"){snap();b.stats={};render();return toast("Stats cleared. Undo brings them back")}
     if(el.id==="clear2")return fresh();
+    if(el.id==="oauto"){snap();b.order=autoOrder();render();return toast(b.order.length?`${b.order.length} steps`:"Add talents and set your stats first")}
+    if(el.id==="oclear"){snap();b.order=[];render();return toast("Order cleared. Undo brings it back")}
+    if(el.id==="oadd"){oStat=$("ostat").value;oTo=Math.max(0,Math.min(CAP,Math.floor(+$("oto").value||0)));snap();b.order.push({stat:oStat,to:oTo});return render()}
+    if(el.dataset.up||el.dataset.down||el.dataset.rm){const i=+(el.dataset.up||el.dataset.down||el.dataset.rm),o=b.order;snap();if(el.dataset.rm)o.splice(i,1);else{const j=el.dataset.up?i-1:i+1;if(o[j])[o[i],o[j]]=[o[j],o[i]]}return render()}
     if(el.id==="copy2")return copyCode();
     if(el.id==="copy"){navigator.clipboard.writeText($("code").value).then(()=>toast("Code copied"),()=>{$("code").select();toast("Press Ctrl+C to copy")});return}
     if(el.id==="doimp"){const raw=$("imp").value.trim(),m=raw.match(/LBDC1:(.+)$/s),x=decode(m?m[1]:raw);if(!x)return toast("That isn't a build code");snap();b=x;tab="Stats";render();return toast("Build imported")}
