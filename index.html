@@ -107,6 +107,7 @@ textarea{width:100%;min-height:80px;font:12px/1.35 ui-monospace,Consolas,monospa
 .tip p{margin:0 0 8px;font-size:13px;line-height:1.35}
 .tip .req{border-left:3px solid #a32b22;background:rgba(163,43,34,.1);color:#a32b22;font-size:12px;padding:3px 7px;margin:0 0 3px}
 .tip .req.ok{border-color:#2f6b3a;background:rgba(47,107,58,.1);color:#2f6b3a}
+.tip .lock{border-left:3px solid #7a4a00;background:rgba(232,150,30,.14);color:#6b4200;font-size:12px;padding:3px 7px;margin:0 0 3px}
 .tip .bonus{font-style:italic;color:#6a6756;font-size:12px;margin:6px 0 0;border-top:1px dashed rgba(0,0,0,.2);padding-top:6px}
 .tip .tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}
 .tip .tags span{border:1px solid #8a8674;border-radius:2px;font-size:11px;padding:0 6px;color:#4a4a44;background:rgba(255,255,255,.35)}
@@ -153,7 +154,7 @@ const CAP=100,KEY="lbdc-web-current",SAVES="lbdc-web-saves",NAMEKEY="lbdc-web-na
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const spaced=s=>String(s).replace(/([a-z])([A-Z])/g,"$1 $2");
-let D,byId={},b,tab="Stats",undo=[],redo=[],quote=QUOTES[Math.floor(Math.random()*QUOTES.length)];
+let D,byId={},LOCK={},b,tab="Stats",undo=[],redo=[],quote=QUOTES[Math.floor(Math.random()*QUOTES.length)];
 const fs=()=>({q:"",q2:"",all:false,hide:new Set(),open:{}}),f={Talents:fs(),Mantras:fs()},closed=new Set();
 const newBuild=()=>({stats:{},chosen:{},race:"None",oath:"None",murmur:"None",boons:["None","None"],flaws:["None","None","None"]});
 const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch{return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
@@ -250,8 +251,9 @@ function grouped(list,kind){
   return[...groups].filter(([,a])=>a.length);
 }
 const WARN=`<svg width="15" height="15" viewBox="0 0 16 16" aria-label="requirements not met"><circle cx="8" cy="8" r="7" fill="#e8961e" stroke="#7a4a00" stroke-width="1"/><circle cx="8" cy="8" r="5" fill="none" stroke="#ffd28a" stroke-width="1"/><path d="M8 4.6v4.2" stroke="#3a2200" stroke-width="1.8" stroke-linecap="round"/><circle cx="8" cy="11.2" r="1" fill="#3a2200"/></svg>`;
+const LOCKICON=`<svg width="12" height="13" viewBox="0 0 12 13" aria-label="locks out other picks" style="margin-left:auto;margin-right:3px"><rect x="1.5" y="5.5" width="9" height="7" rx="1" fill="#b5b3a8"/><path d="M3.5 5.5V4a2.5 2.5 0 0 1 5 0v1.5" fill="none" stroke="#b5b3a8" stroke-width="1.5"/></svg>`;
 function rowHtml(e,p){
-  return`<button class="t r-${esc(e.rarity)}" data-id="${esc(e.id)}"><span>${esc(e.name)}</span>${check(e,p)[0]?"":WARN}</button>`;
+  return`<button class="t r-${esc(e.rarity)}" data-id="${esc(e.id)}"><span>${esc(e.name)}</span>${LOCK[e.id]?LOCKICON:""}${check(e,p)[0]?"":WARN}</button>`;
 }
 function section(key,title,cls,body){
   const shut=closed.has(key);
@@ -324,6 +326,7 @@ function tipHtml(e){
     <span class="chip"><b>Type:</b> ${esc(chip)}</span>
     <p>${esc(e.desc)}</p>
     ${reqs.map(x=>`<div class="req${x.ok?" ok":""}">${x.ok?"✓ "+esc(x.t):/^(excluded|max)/.test(x.t)?esc(x.t[0].toUpperCase()+x.t.slice(1)):"Requires "+esc(x.t.replace(/^needs /,""))}</div>`).join("")}
+    ${LOCK[e.id]?`<div class="lock">Locks you out of: ${[...LOCK[e.id]].map(id=>esc(nm(id))+(onId(id)?" (in your build)":"")).join(", ")}</div>`:""}
     ${e.bonus?`<div class="bonus">${esc(e.bonus)}</div>`:""}
     <div class="tags"><span>${esc(e.rarity)}</span>${isOn(e)?"<span>In your build</span>":"<span>Click to add</span>"}</div>`;
 }
@@ -422,6 +425,8 @@ function bind(){
 
 function start(data){
   D=data;for(const e of D.cards)byId[e.id]=byId[e.id]||e;
+  // What each pick rules out, both ways: its own Excludes and every card that excludes it.
+  for(const e of D.cards)for(const x of e.excludes){(LOCK[e.id]??=new Set()).add(x);if(byId[x])(LOCK[x]??=new Set()).add(e.id)}
   const saved=store.get(KEY);
   b=decode(saved||"")||newBuild();
   if(!saved){Object.assign(b.stats,{Strength:20,Agility:25,Flamecharm:40,Willpower:20,MediumWeapon:30});b.race="Etrean"} // example so it opens mid-use
