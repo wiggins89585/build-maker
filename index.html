@@ -193,13 +193,18 @@ function check(e,p){
   for(const id of e.excludes)if(onId(id))add(false,"excluded by "+nm(id));
   return[met,out];
 }
-// Stat-only check: "obtainable" (talent prerequisites get picked for you).
-function statsMet(e,p){
+// "Obtainable": stats met, and every talent it still needs is obtainable too (clicking picks those for you).
+// Prerequisites that aren't cards (game actions like using a gun) are ignored here; the hover card lists them.
+function statsMet(e,p,seen=new Set()){
+  if(seen.has(e.id))return true;seen.add(e.id);
   if(p<1)return false;
   for(const s in e.req||{})if(val(s,p)<e.req[s])return false;
   if(e.any&&!Object.keys(e.any).some(s=>val(s,p)>=e.any[s]))return false;
   for(const s in e.max||{})if(val(s,p)>e.max[s])return false;
-  return!e.excludes.some(onId);
+  if(e.excludes.some(onId))return false;
+  if(e.talents.some(id=>byId[id]&&!onId(id)&&!statsMet(byId[id],p,seen)))return false;
+  const any=e.talentsAny.filter(id=>byId[id]);
+  return!any.length||e.talentsAny.some(onId)||any.some(id=>statsMet(byId[id],p,seen));
 }
 
 function snap(){undo.push(encode(b));if(undo.length>100)undo.shift();redo=[];hist()}
@@ -208,12 +213,12 @@ function pickWith(e,seen=new Set()){
   if(seen.has(e.id))return;seen.add(e.id);
   if(e.kind==="Oath")b.oath=e.name;else if(e.kind==="Murmur")b.murmur=e.name;else b.chosen[e.id]=true;
   for(const id of e.talents)if(byId[id]&&!onId(id))pickWith(byId[id],seen);
-  if(e.talentsAny.length&&!e.talentsAny.some(onId)){const first=e.talentsAny.find(id=>byId[id]);if(first)pickWith(byId[first],seen)}
+  if(e.talentsAny.length&&!e.talentsAny.some(onId)){const p=power(),first=e.talentsAny.find(id=>byId[id]&&statsMet(byId[id],p))||e.talentsAny.find(id=>byId[id]);if(first)pickWith(byId[first],seen)}
 }
 function toggle(id){
   const e=byId[id];if(!e)return;snap();
   if(isOn(e)){if(e.kind==="Oath")b.oath="None";else if(e.kind==="Murmur")b.murmur="None";else delete b.chosen[id]}
-  else{const before=Object.keys(b.chosen).length;pickWith(e);const extra=Object.keys(b.chosen).length-before-1;if(extra>0)toast(`Also added ${extra} required talent${extra>1?"s":""}`)}
+  else{const n=()=>D.cards.filter(isOn).length,before=n();pickWith(e);const extra=n()-before-1;if(extra>0)toast(`Also added ${extra} required talent${extra>1?"s":""}`)}
   render();
 }
 let tt;function toast(t){const el=$("toast");el.textContent=t;el.classList.add("show");clearTimeout(tt);tt=setTimeout(()=>el.classList.remove("show"),2200)}
@@ -276,7 +281,7 @@ function listPane(kind){
     <div class="p col"><div class="ch">Obtainable ${kind}<small>${avail.length}</small></div>${counts(avail)}
       <input type="search" id="q" placeholder="Search..." value="${esc(st.q)}" aria-label="Search obtainable ${kind}">
       ${filters("a",`<label class="chk"><input type="checkbox" id="all"${st.all?" checked":""}>Show locked</label>`)}
-      <div class="list">${listBody(kind,avail,p,"a")||`<p class="empty">${st.all?"Nothing matches.":"Nothing you can take with these stats yet."}</p>`}</div></div>
+      <div class="list">${listBody(kind,avail,p,"a")||`<p class="empty">${st.all?"Nothing matches.":p<1?"You're at Power 0, so no cards yet. Add stat points on the Stats tab, or tick Show locked under Filters.":"Nothing you can take with these stats yet. Tick Show locked under Filters to see everything."}</p>`}</div></div>
     <div class="p col"><div class="ch">Obtained ${kind}<small>${mine.length}</small></div>${counts(mine)}
       <input type="search" id="q2" placeholder="Search..." value="${esc(st.q2)}" aria-label="Search obtained ${kind}">
       ${filters("m","")}
