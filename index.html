@@ -151,6 +151,12 @@ const SHORT={Strength:"STR",Fortitude:"FTD",Agility:"AGL",Intelligence:"INT",Wil
 const LABEL={HeavyWeapon:"Heavy Wep.",MediumWeapon:"Medium Wep.",LightWeapon:"Light Wep."};
 const RORDER=["Legendary","Rare","Common","Oath","Murmur"];
 const QUOTES=["“The depths remember.”","“Another fool for the Ferryman.”","“Stats don't lie. Builds do.”","“Fortitude? How surprising.”","“Every card a promise.”"];
+// Starting points each race gives (the game's 4 "from race" points). From Deepwoken's race list; this copy's own
+// RaceBonuses table is empty. Lightborn's "+5 any" doesn't fit the 4-point budget, so only its 2/2 is used.
+const RACE={Adret:{Charisma:2,Willpower:2},Canor:{Strength:2,Charisma:2},Capra:{Intelligence:2,Willpower:2},Celtor:{Intelligence:2,Charisma:2},Etrean:{Intelligence:2,Agility:2},Felinor:{Agility:2,Charisma:2},Ganymede:{Intelligence:2,Willpower:2},Gremor:{Strength:2,Fortitude:2},Khan:{Strength:2,Agility:2},Lightborn:{Agility:2,Intelligence:2},Vesperian:{Fortitude:2,Willpower:2}};
+const raceMin=s=>(RACE[b.race]||{})[s]||0;
+// Switching race: stats still sitting at the old race's start go back to 0, then the new race's start is applied.
+function setRace(r){const old=RACE[b.race]||{};for(const s in old)if((b.stats[s]||0)===old[s])b.stats[s]=0;b.race=r;for(const s in RACE[r]||{})b.stats[s]=Math.max(b.stats[s]||0,RACE[r][s])}
 const CAP=100,KEY="lbdc-web-current",SAVES="lbdc-web-saves",NAMEKEY="lbdc-web-name";
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -235,7 +241,7 @@ function neededStats(){
 function statsPane(){
   const need=neededStats(),p=power(),t=total(),max=D.curve.MaxStatTotal||327;
   const next=p>=maxP()?0:free()+p*ppp()+1-t; // power p needs more than free+(p-1)*ppp points
-  const rows=list=>`<div class="st"><span class="h">Current</span>${list.map(s=>{const v=b.stats[s]||0,n=need[s]||0;return`<label for="st-${s}" title="${esc(D.statInfo[s]||"")}">${esc(LABEL[s]||s)}</label><input type="number" min="0" max="${CAP}" id="st-${s}" data-s="${s}" value="${v}"${n>v?` class="need" title="Your picks need ${n}"`:""}>`}).join("")}</div>`;
+  const rows=list=>`<div class="st"><span class="h">Current</span>${list.map(s=>{const v=b.stats[s]||0,n=need[s]||0;const rm=raceMin(s);return`<label for="st-${s}" title="${esc(D.statInfo[s]||"")}">${esc(LABEL[s]||s)}${rm?` <small class="note">+${rm} race</small>`:""}</label><input type="number" min="${rm}" max="${CAP}" id="st-${s}" data-s="${s}" value="${v}"${n>v?` class="need" title="Your picks need ${n}"`:""}>`}).join("")}</div>`;
   const sel=(id,list,v,attrs="")=>`<select id="${id}" ${attrs}>${["None",...list].map(o=>`<option${o===v?" selected":""}>${esc(o)}</option>`).join("")}</select>`;
   return`<div class="p lab"><label for="race">Race</label>${sel("race",D.races,b.race)}<label for="oath">Oath</label>${sel("oath",D.cards.filter(e=>e.kind==="Oath").map(e=>e.name.replace(/^Oath: /,"")),b.oath.replace(/^Oath: /,""))}<label for="murmur">Murmur</label>${sel("murmur",D.cards.filter(e=>e.kind==="Murmur").map(e=>e.name),b.murmur)}</div>
     <div class="g2"><div class="p pw"><b>Power:</b> ${p}<br><b>Next Power:</b> ${next?`${next} point${next>1?"s":""}`:"max"}<i>${esc(quote)}</i></div><div class="p">${rows(WEAPONS)}</div></div>
@@ -407,7 +413,7 @@ function randomize(){
   const pick=a=>a[Math.floor(Math.random()*a.length)],step=n=>5*Math.floor(Math.random()*n);
   const att=pick(ATT),wep=pick(WEAPONS),main=pick(BASE),side=pick(BASE.filter(s=>s!==main));
   Object.assign(b.stats,{[att]:40+step(7),[wep]:30+step(7),[main]:30+step(5),[side]:15+step(4)});
-  b.race=pick(D.races);
+  setRace(pick(D.races));
   const p=power(),pool=D.cards.filter(e=>(e.kind==="Talent"||e.kind==="Mantra")&&statsMet(e,p));
   for(let i=0;i<14&&pool.length;i++)pickWith(pool.splice(Math.floor(Math.random()*pool.length),1)[0]);
   $("bname").value=`${spaced(att)} ${(LABEL[wep]||wep).replace(" Wep.","")} ${main}`;store.set(NAMEKEY,$("bname").value);
@@ -424,7 +430,7 @@ function render(){
   [...document.querySelectorAll(".list")].forEach((l,i)=>l.scrollTop=tops[i]||0);
   if(aid&&$(aid)){$(aid).focus();try{if(pos!=null)$(aid).setSelectionRange(pos,pos)}catch{}}
 }
-function setStat(s,v){b.stats[s]=Math.max(0,Math.min(CAP,Math.floor(+v||0)))}
+function setStat(s,v){b.stats[s]=Math.max(raceMin(s),Math.min(CAP,Math.floor(+v||0)))}
 async function copyCode(){try{await navigator.clipboard.writeText("LBDC1:"+encode(b));toast("Share code copied")}catch{tab="Share";render();toast("Copy it from the box")}}
 
 function bind(){
@@ -456,6 +462,7 @@ function bind(){
     snap();
     if(el.dataset.s)setStat(el.dataset.s,el.value);
     else if(el.dataset.k)b[el.dataset.k][+el.dataset.i]=el.value;
+    else if(el.id==="race")setRace(el.value);
     else if(el.id==="oath")b.oath=el.value==="None"?"None":"Oath: "+el.value;
     else if(el.id)b[el.id]=el.value;
     render();
@@ -492,7 +499,7 @@ function start(data){
   for(const e of D.cards)for(const x of e.excludes){(LOCK[e.id]??=new Set()).add(x);if(byId[x])(LOCK[x]??=new Set()).add(e.id)}
   const saved=store.get(KEY);
   b=decode(saved||"")||newBuild();
-  if(!saved){Object.assign(b.stats,{Strength:20,Agility:25,Flamecharm:40,Willpower:20,MediumWeapon:30});b.race="Etrean"} // example so it opens mid-use
+  if(!saved){Object.assign(b.stats,{Strength:20,Agility:25,Flamecharm:40,Willpower:20,MediumWeapon:30});setRace("Etrean")} // example so it opens mid-use
   $("bname").value=store.get(NAMEKEY)||"";
   bind();render();
 }
