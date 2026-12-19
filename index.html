@@ -152,8 +152,8 @@ const LABEL={HeavyWeapon:"Heavy Wep.",MediumWeapon:"Medium Wep.",LightWeapon:"Li
 const RORDER=["Legendary","Rare","Common","Oath","Murmur"];
 const QUOTES=["“The depths remember.”","“Another fool for the Ferryman.”","“Stats don't lie. Builds do.”","“Fortitude? How surprising.”","“Every card a promise.”"];
 // Starting points each race gives (the game's 4 "from race" points). From Deepwoken's race list; this copy's own
-// RaceBonuses table is empty. Lightborn gets 2 in every base stat (12 points, not 4).
-const RACE={Adret:{Charisma:2,Willpower:2},Canor:{Strength:2,Charisma:2},Capra:{Intelligence:2,Willpower:2},Celtor:{Intelligence:2,Charisma:2},Etrean:{Intelligence:2,Agility:2},Felinor:{Agility:2,Charisma:2},Ganymede:{Intelligence:2,Willpower:2},Gremor:{Strength:2,Fortitude:2},Khan:{Strength:2,Agility:2},Lightborn:{Strength:2,Fortitude:2,Agility:2,Intelligence:2,Willpower:2,Charisma:2},Vesperian:{Fortitude:2,Willpower:2}};
+// RaceBonuses table is empty. Lightborn gets no race points in this copy.
+const RACE={Adret:{Charisma:2,Willpower:2},Canor:{Strength:2,Charisma:2},Capra:{Intelligence:2,Willpower:2},Celtor:{Intelligence:2,Charisma:2},Etrean:{Intelligence:2,Agility:2},Felinor:{Agility:2,Charisma:2},Ganymede:{Intelligence:2,Willpower:2},Gremor:{Strength:2,Fortitude:2},Khan:{Strength:2,Agility:2},Lightborn:{},Vesperian:{Fortitude:2,Willpower:2}};
 const raceMin=s=>(RACE[b.race]||{})[s]||0;
 // Switching race: stats still sitting at the old race's start go back to 0, then the new race's start is applied.
 function setRace(r){const old=RACE[b.race]||{};for(const s in old)if((b.stats[s]||0)===old[s])b.stats[s]=0;b.race=r;for(const s in RACE[r]||{})b.stats[s]=Math.max(b.stats[s]||0,RACE[r][s])}
@@ -181,8 +181,8 @@ function decode(json){
 }
 
 const total=()=>ALL.reduce((a,s)=>a+(b.stats[s]||0),0);
-// Race points: the race's own start (Lightborn's 12), else the game's flat TotalFromRace.
-const raceTotal=()=>Object.values(RACE[b.race]||{}).reduce((a,v)=>a+v,0)||D.curve.TotalFromRace||4;
+// Race points: the race's own start (Lightborn's 0), else the game's flat TotalFromRace.
+const raceTotal=()=>RACE[b.race]?Object.values(RACE[b.race]).reduce((a,v)=>a+v,0):(D.curve.TotalFromRace||4);
 const maxTotal=()=>(D.curve.MaxStatTotal||327)+raceTotal()-(D.curve.TotalFromRace||4); // cap counts the flat 4 race points
 const free=()=>(D.curve.TotalFromCreation||13)+raceTotal()+(D.curve.TotalFromAttunement||10);
 const ppp=()=>D.curve.PointsPerPower||5;
