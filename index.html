@@ -138,7 +138,13 @@ select{font-size:13px;min-height:25px}
 .sct{display:flex;justify-content:space-between;align-items:baseline;border-bottom:1px solid var(--line);padding-bottom:3px;margin-bottom:2px}
 .sct span{font:600 18px Lora,Georgia,serif;color:var(--strong)}.sct b{font:700 22px Lora,Georgia,serif;color:var(--strong)}
 .sc .kv{border-bottom:0;padding:1px 0;font-size:13px}.sc .kv b{font-weight:400;color:var(--good)}.sc .kv.n b{color:var(--bad)}
-.slots{font-size:12px;color:var(--sec);margin:2px 0 4px}.slots.full b{color:var(--bad)}
+.slots{background:var(--tex),#141414;border:9px solid transparent;border-image:var(--frame);image-rendering:pixelated;margin:4px 0 6px;padding:0 2px}
+.slots div{display:flex;align-items:center;gap:4px;color:#d8d7ca;font-size:12px}.slots i{flex:1;border-bottom:1px solid #6b6a60;margin-top:2px}.slots b{font-weight:400}.slots .full b{color:#eb6b6d}
+/* mantras in their attunement's colour, as the original builder shows them */
+.rh.mt{color:var(--common)}
+.att-Flamecharm{color:#ffa046}.att-Frostdraw{color:#5cffff}.att-Thundercall{color:#fbff00}.att-Galebreathe{color:#a7ff7e}.att-Shadowcast{color:#b98cff}.att-Other{color:#e6e6e6}
+.mb{padding:4px 6px 6px}.mh{display:flex;align-items:center;gap:4px;color:#b9b8ab;font-size:12px;margin:3px 0 1px}.mh i{flex:1;border-bottom:1px solid #6b6a60}.mh b{font-weight:400}.mh.full b{color:#eb6b6d}
+.mb .t{padding-left:10px}.stars{margin-left:auto;color:#fff;font-size:11px;letter-spacing:1px}
 .sn{display:block;text-align:center;font-size:15px;margin-bottom:4px}
 #notes{font:14px/1.4 "Segoe UI",Tahoma,sans-serif;min-height:110px}
 .bf{grid-template-columns:1fr minmax(0,58%);align-content:start}
@@ -227,13 +233,22 @@ function bonuses(from){
   }
   return sum;
 }
-// Mantra slots: the base count (data.json mantraBase, read off the game's "Mantra Slots: x/y") plus what talents add.
-// shortcut: base unknown until mantraBase is filled in; until then there is no cap, only the talent slots shown.
-function mantraSlots(){
-  const bo=bonuses(),extra=Object.keys(bo).filter(k=>/Mantra Slot$/.test(k)).reduce((a,k)=>a+bo[k],0);
-  const used=D.cards.filter(e=>e.kind==="Mantra"&&isOn(e)).length;
-  return{used,extra,total:typeof D.mantraBase==="number"?D.mantraBase+extra:null};
+// Mantra slots by type, like the game: base (data.json mantraSlots, from the player's CombatMantraSlots etc.) plus
+// what talents add ("+1 Wildcard Mantra Slot"). A mantra fills its own type (data.json mantraTypes, from the
+// MantraSlotType the item collector records), then Wildcard; one whose type isn't known yet takes any free slot.
+const SLOT_TYPES=["Combat","Mobility","Support","Wildcard"];
+const mantraType=e=>(D.mantraTypes||{})[e.id]||null;
+function mantraSlots(extraPick){
+  const bo=bonuses(),base=D.mantraSlots,cap={},used={},placed={},overList=[];let over=0,extra=0;
+  for(const t of SLOT_TYPES){extra+=bo[t+" Mantra Slot"]||0;cap[t]=((base||{})[t]||0)+(bo[t+" Mantra Slot"]||0);used[t]=0;placed[t]=[]}
+  const picked=D.cards.filter(e=>e.kind==="Mantra"&&isOn(e));if(extraPick)picked.push(extraPick);
+  const put=(t,e)=>used[t]<cap[t]?(used[t]++,placed[t].push(e),true):false;
+  for(const e of picked.filter(mantraType))if(!put(mantraType(e),e)&&!put("Wildcard",e)){over++;overList.push(e)}
+  for(const e of picked.filter(e=>!mantraType(e)))if(!SLOT_TYPES.some(t=>put(t,e))){over++;overList.push(e)}
+  const total=base?SLOT_TYPES.reduce((a,t)=>a+cap[t],0):null;
+  return{used,cap,over,extra,total,usedTotal:picked.length,placed,overList};
 }
+
 const onId=id=>b.chosen[id]===true||(byId[id]&&isOn(byId[id]));
 const nm=id=>byId[id]?byId[id].name:spaced(id);
 
@@ -274,7 +289,7 @@ function pickWith(e,seen=new Set()){
 function toggle(id){
   const e=byId[id];if(!e)return;snap();
   if(isOn(e)){if(e.kind==="Oath")b.oath="None";else if(e.kind==="Murmur")b.murmur="None";else delete b.chosen[id]}
-  else{if(e.kind==="Mantra"){const ms=mantraSlots();if(ms.total!==null&&ms.used>=ms.total){undo.pop();return toast(`Mantra slots full (${ms.used}/${ms.total}). Blindseer, Oathless, Visionshaper and Neuroplasticity add slots.`)}}
+  else{if(e.kind==="Mantra"&&D.mantraSlots&&mantraSlots(e).over>0){undo.pop();const t=mantraType(e);return toast(`No free ${t?t+" or Wildcard ":""}mantra slot. Blindseer, Oathless, Visionshaper and Neuroplasticity add slots.`)}
     const n=()=>D.cards.filter(isOn).length,before=n();pickWith(e);const extra=n()-before-1;if(extra>0)toast(`Also added ${extra} required talent${extra>1?"s":""}`)}
   render();
 }
@@ -302,26 +317,28 @@ function statsPane(){
 function mantraGroup(e){return ATT.find(a=>(e.req&&e.req[a])||(e.any&&e.any[a]))||"Other"}
 function grouped(list,kind){
   const groups=new Map();
-  for(const g of kind==="Mantras"?[...ATT,"Other"]:RORDER)groups.set(g,[]);
-  for(const e of list){const g=kind==="Mantras"?mantraGroup(e):e.rarity;(groups.get(g)||groups.set(g,[]).get(g)).push(e)}
+  for(const g of kind==="Mantras"?[...SLOT_TYPES,"Type not known yet"]:RORDER)groups.set(g,[]);
+  for(const e of list){const g=kind==="Mantras"?mantraType(e)||"Type not known yet":e.rarity;(groups.get(g)||groups.set(g,[]).get(g)).push(e)}
   return[...groups].filter(([,a])=>a.length);
 }
 const WARN=`<svg width="15" height="15" viewBox="0 0 16 16" aria-label="requirements not met"><circle cx="8" cy="8" r="7" fill="#e8961e" stroke="#7a4a00" stroke-width="1"/><circle cx="8" cy="8" r="5" fill="none" stroke="#ffd28a" stroke-width="1"/><path d="M8 4.6v4.2" stroke="#3a2200" stroke-width="1.8" stroke-linecap="round"/><circle cx="8" cy="11.2" r="1" fill="#3a2200"/></svg>`;
 const LOCKICON=`<svg width="12" height="13" viewBox="0 0 12 13" aria-label="locks out other picks" style="margin-left:auto;margin-right:3px"><rect x="1.5" y="5.5" width="9" height="7" rx="1" fill="#b5b3a8"/><path d="M3.5 5.5V4a2.5 2.5 0 0 1 5 0v1.5" fill="none" stroke="#b5b3a8" stroke-width="1.5"/></svg>`;
 function rowHtml(e,p){
-  return`<button class="t r-${esc(e.rarity)}" data-id="${esc(e.id)}"><span>${esc(e.name)}</span>${LOCK[e.id]?LOCKICON:""}${check(e,p)[0]?"":WARN}</button>`;
+  return`<button class="t ${e.kind==="Mantra"?"att-"+mantraGroup(e):"r-"+esc(e.rarity)}" data-id="${esc(e.id)}"><span>${esc(e.name)}</span>${e.stars?`<small class="stars">${"★".repeat(e.stars)}</small>`:""}${LOCK[e.id]?LOCKICON:""}${check(e,p)[0]?"":WARN}</button>`;
 }
 function section(key,title,cls,body){
   const shut=closed.has(key);
   return`<button class="rh ${cls}" data-fold="${esc(key)}" aria-expanded="${!shut}">${esc(title)}<span>${shut?"▶":"▼"}</span></button>${shut?"":`<div class="box">${body}</div>`}`;
 }
 function listBody(kind,list,p,side){
+  // Mantras like the original builder: one box, small type headings, most stars first.
+  if(kind==="Mantras")return list.length?`<div class="box mb">${grouped(list,kind).map(([g,a])=>`<div class="mh"><span>${esc(g)}</span><i></i></div>${a.sort((x,y)=>(y.stars||0)-(x.stars||0)||x.name.localeCompare(y.name)).map(e=>rowHtml(e,p)).join("")}`).join("")}</div>`:"";
   return grouped(list,kind).map(([g,a])=>{
     let body;
     if(kind==="Talents"){const byC=new Map();for(const e of a){const c=e.cls||"Other";(byC.get(c)||byC.set(c,[]).get(c)).push(e)}
       body=[...byC].sort((x,y)=>x[0].localeCompare(y[0])).map(([c,arr])=>`<div class="cl">${esc(c)}</div>${arr.map(e=>rowHtml(e,p)).join("")}`).join("")}
     else body=a.map(e=>rowHtml(e,p)).join("");
-    return section(side+kind+g,spaced(g),"r-"+g,body)}).join("");
+    return section(side+kind+g,spaced(g),kind==="Mantras"?"mt":"r-"+g,body)}).join("");
 }
 const FICON=`<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M3 6h18M6 12h12M10 18h4"/></svg>`;
 // Summary sections like the original builder's, from what talents add (the game's base values aren't in its data).
@@ -334,11 +351,13 @@ function bonusSections(){
   return`<div class="sh">Defensive <small>from talents</small></div><div class="g2">${big("Health")}${big("Posture")}</div>
     <div class="sh">Resources <small>from talents</small></div><div class="g2">${big("Ether")}${big("Reservoir")}</div>
     <div class="sh">Other</div><div class="p sc">${rest.map(k=>`<div class="kv" title="${esc((from[k]||[]).map(([n,v])=>n+" "+sign(v,k)).join(", "))}"><span>${esc(k.replace(/ %$/,""))}</span><b>${sign(bo[k],k)}</b></div>`).join("")}
-      <div class="kv"><span>Mantra slots</span><b>${ms.total!==null?`${ms.used} / ${ms.total}`:`+${ms.extra} from talents`}</b></div></div>`;
+      <div class="kv"><span>Mantra slots</span><b>${ms.total!==null?`${ms.usedTotal} / ${ms.total}`:`+${ms.extra} from talents`}</b></div></div>`;
 }
-function slotLine(){
-  const ms=mantraSlots();
-  return`<p class="slots ${ms.total!==null&&ms.used>=ms.total?"full":""}">${ms.total!==null?`Mantra slots: <b>${ms.used} / ${ms.total}</b>`:`Mantra slots: base unknown${ms.extra?`, +${ms.extra} from talents`:""}`}</p>`;
+// Obtained mantras like the original builder: each slot type with its count, and the mantras sitting in it.
+function obtainedMantras(p){
+  const ms=mantraSlots(),rows=a=>a.sort((x,y)=>(y.stars||0)-(x.stars||0)||x.name.localeCompare(y.name)).map(e=>rowHtml(e,p)).join("");
+  const box=`<div class="box mb">${SLOT_TYPES.map(t=>`<div class="mh ${ms.used[t]>=ms.cap[t]&&ms.cap[t]?"full":""}"><span>${t}</span><i></i><b>${ms.used[t]}/${ms.cap[t]}</b></div>${rows(ms.placed[t])}`).join("")}${ms.overList.length?`<div class="mh full"><span>No free slot</span><i></i></div>${rows(ms.overList)}`:""}</div>`;
+  return box+(ms.usedTotal?"":`<p class="empty">Click a mantra on the left to add it. Click again to remove.</p>`);
 }
 function listPane(kind){
   const st=f[kind],p=power();
@@ -356,10 +375,10 @@ function listPane(kind){
       <input type="search" id="q" placeholder="Search..." value="${esc(st.q)}" aria-label="Search obtainable ${kind}">
       ${filters("a",`<label class="chk"><input type="checkbox" id="all"${st.all?" checked":""}>Show locked</label>`)}
       <div class="list">${listBody(kind,avail,p,"a")||`<p class="empty">${st.all?"Nothing matches.":p<1?"You're at Power 0, so no cards yet. Add stat points on the Stats tab, or tick Show locked under Filters.":"Nothing you can take with these stats yet. Tick Show locked under Filters to see everything."}</p>`}</div></div>
-    <div class="p col"><div class="ch">Obtained ${kind}<small>${mine.length}</small></div>${counts(mine)}${kind==="Mantras"?slotLine():""}
+    ${kind==="Mantras"?`<div class="p col"><div class="ch">Obtained Mantras<small>${mine.length}</small></div>${obtainedMantras(p)}</div>`:`<div class="p col"><div class="ch">Obtained ${kind}<small>${mine.length}</small></div>${counts(mine)}
       <input type="search" id="q2" placeholder="Search..." value="${esc(st.q2)}" aria-label="Search obtained ${kind}">
       ${filters("m","")}
-      <div class="list">${listBody(kind,mine,p,"m")||`<p class="empty">Pick a ${one} on the left to add it.</p>`}</div></div>
+      <div class="list">${listBody(kind,mine,p,"m")||`<p class="empty">Pick a ${one} on the left to add it.</p>`}</div></div>`}
   </div>`;
 }
 
@@ -576,7 +595,7 @@ function start(data){
   $("bname").value=store.get(NAMEKEY)||"";
   bind();render();
 }
-fetch("data.json").then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).then(start).catch(err=>{$("pane").innerHTML=`<p class="empty">Couldn't load talent data (${esc(err.message)}).</p>`});
+fetch("data.json",{cache:"no-cache"}).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).then(start).catch(err=>{$("pane").innerHTML=`<p class="empty">Couldn't load talent data (${esc(err.message)}).</p>`});
 }
 </script>
 </body>
