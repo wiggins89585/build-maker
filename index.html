@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Build maker</title>
+<link rel="icon" type="image/png" href="favicon.png">
 <meta name="claude:search" content="A build planner for the Verse 1 Deepwoken copy: one column of small framed panels for race, oath, power, weapon, attribute and attunement points, boons and flaws, with tabs for talents and mantras in dark collapsible lists. Hovering a talent or mantra shows a card with its description and requirements, and a Randomize button rolls a build concept. Picking a talent also picks the talents it needs, and builds copy out as share codes. Beige panels on a dark green background, like a Deepwoken builder.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Lora:wght@500;600;700&display=swap" rel="stylesheet">
@@ -46,7 +47,7 @@ select option{background:#ecebe0;color:#202020}
 .st .h{grid-column:2;text-align:center;font-size:10px;color:var(--accent)}
 .st label{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .st input{width:46px;height:23px;padding:0 2px 0 5px;font-size:12px;background:var(--field);border:1px solid var(--line);border-radius:4px;color:var(--strong)}
-.st input.need{border-color:var(--bad);box-shadow:inset 0 0 0 1px var(--bad)}
+.st .needs{color:var(--bad);font-weight:400;font-size:12px}
 .pw b{color:var(--strong)}
 .pw i{display:block;color:#8d8c80;margin-top:8px}
 .bf{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 8px;align-items:center}
@@ -119,14 +120,27 @@ footer{text-align:center;color:#7f877d;font-size:12px;margin-top:14px}
 
 /* Deepwoken look: the game's own damask tile (asset 4280494932) on the dark areas only, and
    a 19px pixel frame copied from the real builder (dark, light, dark lines; corner square and X), 9px slice. */
-:root{--tex:url(data:image/png;base64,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) 0 0/32px;--frame:url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABMAAAATCAYAAAByUDbMAAABAklEQVR42rVUMY6DMBAco/RQUAIStbfwA9KkvT/cPQ7+QJsm/UUnUkeXtEiBF+wV0Sa7KEXicCNZYq2d0exg23kKDIVpHAAAaZabvXk97wGABAD63fa20iy/NXVtY0i6TrPc8AAAngLzeGFPgX+/f1hq/S1Leh71ewrsPAXud1ucjmd8fH4Z24d+73QM81rcVnUJWm/giqJgPfuh3zs8CS08jcM1M8ktBpqXiKvT8RwlJrw0y69WJcgYMcP3FMwfeVVIeJ4CJ3IA38U0DvfM3sX/ZRYjqHkms6ouo8YTnjm0tN5EiWneondz0Vdj9eiOifWubcwYXdsY91VdGp5b8qX9A8mNHp5zvfrhAAAAAElFTkSuQmCC) 9/9px stretch}
+:root{--tex:url(data:image/png;base64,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) 0 0/32px;--frame:url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABMAAAATCAYAAAByUDbMAAABAklEQVR42rVUMY6DMBAco/RQUAIStbfwA9KkvT/cPQ7+QJsm/UUnUkeXtEiBF+wV0Sa7KEXicCNZYq2d0exg23kKDIVpHAAAaZabvXk97wGABAD63fa20iy/NXVtY0i6TrPc8AAAngLzeGFPgX+/f1hq/S1Leh71ewrsPAXud1ucjmd8fH4Z24d+73QM81rcVnUJWm/giqJgPfuh3zs8CS08jcM1M8ktBpqXiKvT8RwlJrw0y69WJcgYMcP3FMwfeVVIeJ4CJ3IA38U0DvfM3sX/ZRYjqHkms6ouo8YTnjm0tN5EiWneondz0Vdj9eiOifWubcwYXdsY91VdGp5b8qX9A8mNHp5zvfrhAAAAAElFTkSuQmCC) 9/9px stretch}
 .tabs,.tabs button,.dark,.p,.db{border:9px solid transparent;border-image:var(--frame);border-radius:0;box-shadow:none;image-rendering:pixelated}
 .tabs{background:var(--tex),#0b0b0b;padding:0;gap:0}
 .tabs button{background:var(--tex),linear-gradient(#1c1c1c,#0b0b0b);min-height:38px;padding:0}
 .tabs button[aria-selected=true]{background:var(--panel)}
-.dark{background:var(--tex),linear-gradient(#141414,#0b0b0b);gap:4px}
-.p{padding:0 3px}
-.db{min-height:36px;padding:0}
+.dark{background:var(--tex),linear-gradient(#141414,#0b0b0b);gap:12px;padding:6px}
+.p{padding:4px 6px;font-size:14px}
+.dark .g2{gap:12px}
+.st{gap:5px 8px;grid-template-columns:minmax(0,1fr) 44px}
+.st label,.bf label,.lab label,.pw,.tot{font-size:15px}
+.st input{width:44px;height:23px;font-size:13px}
+select{font-size:13px;min-height:25px}
+.db{min-height:30px;padding:0;font-size:13px}
+.sh{font:700 14px Lora,Georgia,serif;letter-spacing:.03em;text-transform:uppercase;color:#f2f0e6;border-bottom:1px dotted #5c5b52;padding:4px 2px 3px}
+.sh small{font:12px "Segoe UI",sans-serif;color:#9a988c;text-transform:none}
+.sct{display:flex;justify-content:space-between;align-items:baseline;border-bottom:1px solid var(--line);padding-bottom:3px;margin-bottom:2px}
+.sct span{font:600 18px Lora,Georgia,serif;color:var(--strong)}.sct b{font:700 22px Lora,Georgia,serif;color:var(--strong)}
+.sc .kv{border-bottom:0;padding:1px 0;font-size:13px}.sc .kv b{font-weight:400;color:var(--good)}.sc .kv.n b{color:var(--bad)}
+.slots{font-size:12px;color:var(--sec);margin:2px 0 4px}.slots.full b{color:var(--bad)}
+.sn{display:block;text-align:center;font-size:15px;margin-bottom:4px}
+#notes{font:14px/1.4 "Segoe UI",Tahoma,sans-serif;min-height:110px}
 .bf{grid-template-columns:1fr minmax(0,58%);align-content:start}
 </style>
 </head>
@@ -148,7 +162,6 @@ footer{text-align:center;color:#7f877d;font-size:12px;margin-top:14px}
       <button role="tab" data-tab="Order" aria-selected="false">Stat Order</button>
       <button role="tab" data-tab="Summary" aria-selected="false">Summary</button>
       <button role="tab" data-tab="Share" aria-selected="false">Save &amp; share</button>
-      <button role="tab" data-tab="Import" aria-selected="false">Import</button>
     </nav>
   </section>
   <section class="dark" id="pane"><p class="empty">Loading talent data…</p></section>
@@ -177,11 +190,11 @@ const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&
 const spaced=s=>String(s).replace(/([a-z])([A-Z])/g,"$1 $2");
 let D,byId={},LOCK={},b,tab="Stats",undo=[],redo=[],quote=QUOTES[Math.floor(Math.random()*QUOTES.length)];
 const fs=()=>({q:"",q2:"",all:false,hide:new Set(),open:{}}),f={Talents:fs(),Mantras:fs()},closed=new Set();
-const newBuild=()=>({stats:{},chosen:{},race:"None",oath:"None",murmur:"None",boons:["None","None"],flaws:["None","None","None"],order:[]});
+const newBuild=()=>({stats:{},chosen:{},race:"None",oath:"None",murmur:"None",boons:["None","None"],flaws:["None","None","None"],order:[],notes:""});
 const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch{return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
 
 // Share code format: LBDC1: + this JSON.
-function encode(x){return JSON.stringify({stats:x.stats,chosen:Object.keys(x.chosen).filter(k=>x.chosen[k]).sort(),race:x.race,oath:x.oath,murmur:x.murmur,boons:x.boons,flaws:x.flaws,order:x.order})}
+function encode(x){return JSON.stringify({stats:x.stats,chosen:Object.keys(x.chosen).filter(k=>x.chosen[k]).sort(),race:x.race,oath:x.oath,murmur:x.murmur,boons:x.boons,flaws:x.flaws,order:x.order,notes:x.notes||undefined})}
 function decode(json){
   let s;try{s=JSON.parse(json)}catch{return null}
   if(!s||typeof s!=="object")return null;
@@ -189,6 +202,7 @@ function decode(json){
   if(s.stats&&typeof s.stats==="object"&&!Array.isArray(s.stats))for(const k in s.stats)x.stats[k]=Math.max(0,Math.min(capOf(k,s.race),Math.floor(+s.stats[k]||0)));
   for(const id of Array.isArray(s.chosen)?s.chosen:[])if(typeof id==="string")x.chosen[id]=true;
   for(const k of["race","oath","murmur"])x[k]=typeof s[k]==="string"?s[k]:"None";
+  if(typeof s.notes==="string")x.notes=s.notes.slice(0,4000);
   for(const k of["boons","flaws"])x[k]=x[k].map((v,i)=>Array.isArray(s[k])&&typeof s[k][i]==="string"?s[k][i]:"None");
   for(const o of Array.isArray(s.order)?s.order.slice(0,200):[])if(o&&ALL.includes(o.stat))x.order.push({stat:o.stat,to:Math.max(0,Math.min(capOf(o.stat,s.race),Math.floor(+o.to||0)))});
   return x;
@@ -204,6 +218,22 @@ const maxP=()=>D.curve.MaxPower||60;
 const power=()=>Math.max(0,Math.min(maxP(),Math.ceil(Math.max(0,total()-free())/ppp())));
 const val=(s,p)=>s==="Power"?p:(b.stats[s]||0);
 const isOn=e=>b.chosen[e.id]===true||b.oath===e.name||b.murmur===e.name;
+// What your talents, oath and murmur add, from their bonus text ("+20 Reservoir, +1 Wildcard Mantra Slot"): { label: n }.
+function bonuses(from){
+  const sum={};
+  for(const e of D.cards)if(isOn(e))for(const part of String(e.bonus||"").split(/,\s*|\n/)){
+    const m=part.trim().match(/^([+-]\d+(?:\.\d+)?)(%?)\s+(.+?)s?$/);
+    if(m){let k=m[3].replace(/([a-z])([A-Z])/g,"$1 $2");k=k[0].toUpperCase()+k.slice(1)+(m[2]?" %":"");sum[k]=(sum[k]||0)+ +m[1];if(from)(from[k]=from[k]||[]).push([e.name.replace(/^Oath: /,""),+m[1]])}
+  }
+  return sum;
+}
+// Mantra slots: the base count (data.json mantraBase, read off the game's "Mantra Slots: x/y") plus what talents add.
+// shortcut: base unknown until mantraBase is filled in; until then there is no cap, only the talent slots shown.
+function mantraSlots(){
+  const bo=bonuses(),extra=Object.keys(bo).filter(k=>/Mantra Slot$/.test(k)).reduce((a,k)=>a+bo[k],0);
+  const used=D.cards.filter(e=>e.kind==="Mantra"&&isOn(e)).length;
+  return{used,extra,total:typeof D.mantraBase==="number"?D.mantraBase+extra:null};
+}
 const onId=id=>b.chosen[id]===true||(byId[id]&&isOn(byId[id]));
 const nm=id=>byId[id]?byId[id].name:spaced(id);
 
@@ -244,7 +274,8 @@ function pickWith(e,seen=new Set()){
 function toggle(id){
   const e=byId[id];if(!e)return;snap();
   if(isOn(e)){if(e.kind==="Oath")b.oath="None";else if(e.kind==="Murmur")b.murmur="None";else delete b.chosen[id]}
-  else{const n=()=>D.cards.filter(isOn).length,before=n();pickWith(e);const extra=n()-before-1;if(extra>0)toast(`Also added ${extra} required talent${extra>1?"s":""}`)}
+  else{if(e.kind==="Mantra"){const ms=mantraSlots();if(ms.total!==null&&ms.used>=ms.total){undo.pop();return toast(`Mantra slots full (${ms.used}/${ms.total}). Blindseer, Oathless, Visionshaper and Neuroplasticity add slots.`)}}
+    const n=()=>D.cards.filter(isOn).length,before=n();pickWith(e);const extra=n()-before-1;if(extra>0)toast(`Also added ${extra} required talent${extra>1?"s":""}`)}
   render();
 }
 let tt;function toast(t){const el=$("toast");el.textContent=t;el.classList.add("show");clearTimeout(tt);tt=setTimeout(()=>el.classList.remove("show"),2200)}
@@ -258,14 +289,14 @@ function neededStats(){
 function statsPane(){
   const need=neededStats(),p=power(),t=total(),max=maxTotal();
   const next=p>=maxP()?0:free()+p*ppp()+1-t; // power p needs more than free+(p-1)*ppp points
-  const rows=list=>`<div class="st"><span class="h">Current</span>${list.map(s=>{const v=b.stats[s]||0,n=need[s]||0;const rm=raceMin(s);return`<label for="st-${s}" title="${esc(D.statInfo[s]||"")}">${esc(LABEL[s]||s)}${rm?` <small class="note">+${rm} race</small>`:""}</label><input type="number" min="${rm}" max="${capOf(s)}" id="st-${s}" data-s="${s}" value="${v}"${n>v?` class="need" title="Your picks need ${n}"`:""}>`}).join("")}</div>`;
+  const rows=list=>`<div class="st"><span class="h">Current</span>${list.map(s=>{const v=b.stats[s]||0,n=need[s]||0;const rm=raceMin(s);return`<label for="st-${s}" title="${esc(D.statInfo[s]||"")}">${esc(LABEL[s]||s)}${rm?` <small class="note">+${rm} race</small>`:""}${n>v?` <small class="needs" title="Your chosen talents need ${n}">needs ${n}</small>`:""}</label><input type="number" min="${rm}" max="${capOf(s)}" id="st-${s}" data-s="${s}" value="${v}">`}).join("")}</div>`;
   const sel=(id,list,v,attrs="")=>`<select id="${id}" ${attrs}>${["None",...list].map(o=>`<option${o===v?" selected":""}>${esc(o)}</option>`).join("")}</select>`;
   return`<div class="p lab"><label for="race">Race</label>${sel("race",D.races,b.race)}<label for="oath">Oath</label>${sel("oath",D.cards.filter(e=>e.kind==="Oath").map(e=>e.name.replace(/^Oath: /,"")),b.oath.replace(/^Oath: /,""))}<label for="murmur">Murmur</label>${sel("murmur",D.cards.filter(e=>e.kind==="Murmur").map(e=>e.name),b.murmur)}</div>
     <div class="g2"><div class="p pw"><b>Power:</b> ${p}<br><b>Next Power:</b> ${next?`${next} point${next>1?"s":""}`:"max"}<i>${esc(quote)}</i></div><div class="p">${rows(WEAPONS)}</div></div>
     <div class="g2"><div class="p">${rows(BASE)}</div><div class="p">${rows(ATT)}</div></div>
     <div class="g2"><div class="p bf">${b.boons.map((v,i)=>`<label for="boon${i}">Boon ${i+1}</label>${sel("boon"+i,Object.keys(D.boons),v,`data-k="boons" data-i="${i}"`)}`).join("")}</div><div class="p bf">${b.flaws.map((v,i)=>`<label for="flaw${i}">Flaw ${i+1}</label>${sel("flaw"+i,Object.keys(D.flaws),v,`data-k="flaws" data-i="${i}"`)}`).join("")}</div></div>
     <div class="p tot">Investment Points: <b>${max}</b><br>Points Spent: <b>${t}</b></div>
-    <div class="btns"><button class="db" id="reset">Clear Stats</button><button class="db" id="clear2">New Build</button><button class="db green" id="copy2">Copy Share Code</button><button class="db blue" data-tab-go="Import">Import Code</button></div>`;
+    <div class="btns"><button class="db" id="reset">Clear Stats</button><button class="db" id="clear2">New Build</button><button class="db green" id="copy2">Copy Share Code</button><button class="db blue" data-tab-go="Share">Import Code</button></div>`;
 }
 
 function mantraGroup(e){return ATT.find(a=>(e.req&&e.req[a])||(e.any&&e.any[a]))||"Other"}
@@ -293,6 +324,22 @@ function listBody(kind,list,p,side){
     return section(side+kind+g,spaced(g),"r-"+g,body)}).join("");
 }
 const FICON=`<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M3 6h18M6 12h12M10 18h4"/></svg>`;
+// Summary sections like the original builder's, from what talents add (the game's base values aren't in its data).
+function bonusSections(){
+  const from={},bo=bonuses(from),ms=mantraSlots();
+  const sign=(v,k)=>`${v>0?"+":""}${Math.round(v*10)/10}${/ %$/.test(k)?"%":""}`;
+  const big=k=>`<div class="p sc"><div class="sct"><span>${esc(k)}</span><b>${sign(bo[k]||0,k)}</b></div>${(from[k]||[]).map(([n,v])=>`<div class="kv"><span>${esc(n)}</span><b>${sign(v,k)}</b></div>`).join("")||`<div class="kv"><span>No talents add this yet.</span><b></b></div>`}</div>`;
+  const MAIN=["Health","Posture","Ether","Reservoir"];
+  const rest=Object.keys(bo).filter(k=>!MAIN.includes(k)&&!/Mantra Slot$/.test(k)).sort();
+  return`<div class="sh">Defensive <small>from talents</small></div><div class="g2">${big("Health")}${big("Posture")}</div>
+    <div class="sh">Resources <small>from talents</small></div><div class="g2">${big("Ether")}${big("Reservoir")}</div>
+    <div class="sh">Other</div><div class="p sc">${rest.map(k=>`<div class="kv" title="${esc((from[k]||[]).map(([n,v])=>n+" "+sign(v,k)).join(", "))}"><span>${esc(k.replace(/ %$/,""))}</span><b>${sign(bo[k],k)}</b></div>`).join("")}
+      <div class="kv"><span>Mantra slots</span><b>${ms.total!==null?`${ms.used} / ${ms.total}`:`+${ms.extra} from talents`}</b></div></div>`;
+}
+function slotLine(){
+  const ms=mantraSlots();
+  return`<p class="slots ${ms.total!==null&&ms.used>=ms.total?"full":""}">${ms.total!==null?`Mantra slots: <b>${ms.used} / ${ms.total}</b>`:`Mantra slots: base unknown${ms.extra?`, +${ms.extra} from talents`:""}`}</p>`;
+}
 function listPane(kind){
   const st=f[kind],p=power();
   const kinds=kind==="Mantras"?["Mantra"]:["Talent","Oath","Oath Talent","Murmur","Murmur Talent"];
@@ -309,7 +356,7 @@ function listPane(kind){
       <input type="search" id="q" placeholder="Search..." value="${esc(st.q)}" aria-label="Search obtainable ${kind}">
       ${filters("a",`<label class="chk"><input type="checkbox" id="all"${st.all?" checked":""}>Show locked</label>`)}
       <div class="list">${listBody(kind,avail,p,"a")||`<p class="empty">${st.all?"Nothing matches.":p<1?"You're at Power 0, so no cards yet. Add stat points on the Stats tab, or tick Show locked under Filters.":"Nothing you can take with these stats yet. Tick Show locked under Filters to see everything."}</p>`}</div></div>
-    <div class="p col"><div class="ch">Obtained ${kind}<small>${mine.length}</small></div>${counts(mine)}
+    <div class="p col"><div class="ch">Obtained ${kind}<small>${mine.length}</small></div>${counts(mine)}${kind==="Mantras"?slotLine():""}
       <input type="search" id="q2" placeholder="Search..." value="${esc(st.q2)}" aria-label="Search obtained ${kind}">
       ${filters("m","")}
       <div class="list">${listBody(kind,mine,p,"m")||`<p class="empty">Pick a ${one} on the left to add it.</p>`}</div></div>
@@ -375,12 +422,20 @@ function summaryPane(){
   const p=power(),need=neededStats(),picks=D.cards.filter(isOn);
   const needPow=Math.max(0,...picks.map(e=>(e.req&&e.req.Power)||0));
   const unmet=picks.filter(e=>!check(e,p)[0]);
-  return`<div class="p"><div class="kv"><span>Power</span><b>${p}</b></div>
-      <div class="kv ${needPow>p?"n":"y"}"><span>Power your picks need</span><b>${needPow}</b></div>
-      ${RORDER.map(r=>`<div class="kv"><span class="r-${r}">${r} talents</span><b>${picks.filter(e=>e.rarity===r&&e.kind!=="Mantra").length}</b></div>`).join("")}
-      <div class="kv"><span>Mantras</span><b>${picks.filter(e=>e.kind==="Mantra").length}</b></div></div>
-    <div class="p"><label>Stats your picks need</label>${ALL.filter(s=>need[s]).map(s=>`<div class="kv ${(b.stats[s]||0)>=need[s]?"y":"n"}"><span>${esc(spaced(s))}</span><b>${b.stats[s]||0} / ${need[s]}</b></div>`).join("")||`<p class="empty">Add talents to see this.</p>`}</div>
-    <div><div class="lh">Not met yet <small>${unmet.length}</small></div><div class="list">${unmet.map(e=>rowHtml(e,p)).join("")||`<p class="empty">Every pick is met.</p>`}</div></div>`;
+  const talents=picks.filter(e=>e.kind!=="Mantra"),mantras=picks.filter(e=>e.kind==="Mantra");
+  const card=(title,big,rows)=>`<div class="p sc"><div class="sct"><span>${title}</span><b>${big}</b></div>${rows}</div>`;
+  const row=(k,v,cls="")=>`<div class="kv ${cls}"><span>${k}</span><b>${v}</b></div>`;
+  const needed=ALL.filter(s=>need[s]),met=needed.filter(s=>(b.stats[s]||0)>=need[s]);
+  const needRows=needed.map(s=>row(esc(LABEL[s]||spaced(s)),`${b.stats[s]||0} / ${need[s]}`,met.includes(s)?"y":"n")).join("");
+  return`<div class="p"><label for="notes" class="sn">Notes</label><textarea id="notes" placeholder="Notes...">${esc(b.notes||"")}</textarea></div>
+    <div class="sh">Build</div>
+    <div class="g2">${card("Power",p,row("Your picks need",needPow,needPow>p?"n":"y")+row("Points left",maxTotal()-total()))}
+      ${card("Talents",talents.length,RORDER.map(r=>row(`<span class="r-${r}">${r}</span>`,talents.filter(e=>e.rarity===r).length)).join("")+row("Mantras",mantras.length))}</div>
+    ${bonusSections()}
+    <div class="sh">Requirements</div>
+    ${card("Stats needed",needed.length?`${met.length} / ${needed.length}`:"-",needRows||`<p class="empty">Add talents to see this.</p>`)}
+    <div class="sh">Not met yet <small>${unmet.length}</small></div>
+    <div class="list">${unmet.map(e=>rowHtml(e,p)).join("")||`<p class="empty">Every pick is met.</p>`}</div>`;
 }
 
 function sharePane(){
@@ -388,6 +443,7 @@ function sharePane(){
   return`<div class="p"><label for="code">Share code</label><p class="note">Copy this to share your build.</p>
       <textarea id="code" readonly>LBDC1:${esc(encode(b))}</textarea>
       <div class="btns" style="margin-top:6px"><button class="db green wide" id="copy">Copy Code</button></div></div>
+    ${importPane()}
     <div class="p"><label for="sname">Saved builds</label><p class="note">Kept in this browser only.</p>
       <div class="row"><input type="text" id="sname" placeholder="Build name" value="${esc($("bname").value)}"><button class="ui" id="dosave">Save</button></div>
       ${Object.keys(saves).sort().map(n=>`<div class="kv"><span>${esc(n)}</span><span><button class="ui" data-load="${esc(n)}">Load</button> <button class="ui" data-del="${esc(n)}">Delete</button></span></div>`).join("")||`<p class="empty">No saved builds yet.</p>`}</div>`;
@@ -468,7 +524,7 @@ function bind(){
   pane.addEventListener("focusin",ev=>{const t=ev.target.closest(".t");if(t&&ev.target.matches(":focus-visible"))showTip(t)});
   pane.addEventListener("focusout",hideTip);
   pane.addEventListener("scroll",hideTip,true);
-  pane.addEventListener("input",ev=>{const id=ev.target.id;if(id==="q"||id==="q2"){f[tab][id]=ev.target.value;render()}});
+  pane.addEventListener("input",ev=>{const id=ev.target.id;if(id==="notes"){b.notes=ev.target.value;return store.set(KEY,encode(b))}if(id==="q"||id==="q2"){f[tab][id]=ev.target.value;render()}});
   pane.addEventListener("change",ev=>{
     const el=ev.target;
     if(el.id==="all"){f[tab].all=el.checked;return render()}
