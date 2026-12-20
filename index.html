@@ -167,6 +167,8 @@ const QUOTES=["“The depths remember.”","“Another fool for the Ferryman.”
 // RaceBonuses table is empty. Lightborn gets no race points in this copy.
 const RACE={Adret:{Charisma:2,Willpower:2},Canor:{Strength:2,Charisma:2},Capra:{Intelligence:2,Willpower:2},Celtor:{Intelligence:2,Charisma:2},Etrean:{Intelligence:2,Agility:2},Felinor:{Agility:2,Charisma:2},Ganymede:{Intelligence:2,Willpower:2},Gremor:{Strength:2,Fortitude:2},Khan:{Strength:2,Agility:2},Lightborn:{},Vesperian:{Fortitude:2,Willpower:2}};
 const raceMin=s=>(RACE[b.race]||{})[s]||0;
+// Stats cap at 100; your race's stats go 4 past it (the game's TotalFromRace): a Capra reaches 104 Intelligence and Willpower in game.
+const capOf=(s,race=b.race)=>CAP+((RACE[race]||{})[s]?(D.curve.TotalFromRace||4):0);
 // Switching race: stats still sitting at the old race's start go back to 0, then the new race's start is applied.
 function setRace(r){const old=RACE[b.race]||{};for(const s in old)if((b.stats[s]||0)===old[s])b.stats[s]=0;b.race=r;for(const s in RACE[r]||{})b.stats[s]=Math.max(b.stats[s]||0,RACE[r][s])}
 const CAP=100,KEY="lbdc-web-current",SAVES="lbdc-web-saves",NAMEKEY="lbdc-web-name";
@@ -184,11 +186,11 @@ function decode(json){
   let s;try{s=JSON.parse(json)}catch{return null}
   if(!s||typeof s!=="object")return null;
   const x=newBuild();
-  if(s.stats&&typeof s.stats==="object"&&!Array.isArray(s.stats))for(const k in s.stats)x.stats[k]=Math.max(0,Math.min(CAP,Math.floor(+s.stats[k]||0)));
+  if(s.stats&&typeof s.stats==="object"&&!Array.isArray(s.stats))for(const k in s.stats)x.stats[k]=Math.max(0,Math.min(capOf(k,s.race),Math.floor(+s.stats[k]||0)));
   for(const id of Array.isArray(s.chosen)?s.chosen:[])if(typeof id==="string")x.chosen[id]=true;
   for(const k of["race","oath","murmur"])x[k]=typeof s[k]==="string"?s[k]:"None";
   for(const k of["boons","flaws"])x[k]=x[k].map((v,i)=>Array.isArray(s[k])&&typeof s[k][i]==="string"?s[k][i]:"None");
-  for(const o of Array.isArray(s.order)?s.order.slice(0,200):[])if(o&&ALL.includes(o.stat))x.order.push({stat:o.stat,to:Math.max(0,Math.min(CAP,Math.floor(+o.to||0)))});
+  for(const o of Array.isArray(s.order)?s.order.slice(0,200):[])if(o&&ALL.includes(o.stat))x.order.push({stat:o.stat,to:Math.max(0,Math.min(capOf(o.stat,s.race),Math.floor(+o.to||0)))});
   return x;
 }
 
@@ -256,7 +258,7 @@ function neededStats(){
 function statsPane(){
   const need=neededStats(),p=power(),t=total(),max=maxTotal();
   const next=p>=maxP()?0:free()+p*ppp()+1-t; // power p needs more than free+(p-1)*ppp points
-  const rows=list=>`<div class="st"><span class="h">Current</span>${list.map(s=>{const v=b.stats[s]||0,n=need[s]||0;const rm=raceMin(s);return`<label for="st-${s}" title="${esc(D.statInfo[s]||"")}">${esc(LABEL[s]||s)}${rm?` <small class="note">+${rm} race</small>`:""}</label><input type="number" min="${rm}" max="${CAP}" id="st-${s}" data-s="${s}" value="${v}"${n>v?` class="need" title="Your picks need ${n}"`:""}>`}).join("")}</div>`;
+  const rows=list=>`<div class="st"><span class="h">Current</span>${list.map(s=>{const v=b.stats[s]||0,n=need[s]||0;const rm=raceMin(s);return`<label for="st-${s}" title="${esc(D.statInfo[s]||"")}">${esc(LABEL[s]||s)}${rm?` <small class="note">+${rm} race</small>`:""}</label><input type="number" min="${rm}" max="${capOf(s)}" id="st-${s}" data-s="${s}" value="${v}"${n>v?` class="need" title="Your picks need ${n}"`:""}>`}).join("")}</div>`;
   const sel=(id,list,v,attrs="")=>`<select id="${id}" ${attrs}>${["None",...list].map(o=>`<option${o===v?" selected":""}>${esc(o)}</option>`).join("")}</select>`;
   return`<div class="p lab"><label for="race">Race</label>${sel("race",D.races,b.race)}<label for="oath">Oath</label>${sel("oath",D.cards.filter(e=>e.kind==="Oath").map(e=>e.name.replace(/^Oath: /,"")),b.oath.replace(/^Oath: /,""))}<label for="murmur">Murmur</label>${sel("murmur",D.cards.filter(e=>e.kind==="Murmur").map(e=>e.name),b.murmur)}</div>
     <div class="g2"><div class="p pw"><b>Power:</b> ${p}<br><b>Next Power:</b> ${next?`${next} point${next>1?"s":""}`:"max"}<i>${esc(quote)}</i></div><div class="p">${rows(WEAPONS)}</div></div>
@@ -364,7 +366,7 @@ function orderPane(){
   return`<div class="p"><label>Stat order</label><p class="note">The order to level your stats in. Auto Order gets your rarest picks as early as it can.</p>
       <div class="btns"><button class="db green" id="oauto">Auto Order</button><button class="db" id="oclear">Clear</button></div></div>
     <div class="p"><label for="ostat">Add a step</label><div class="row"><select id="ostat" style="flex:1">${ALL.map(s=>`<option value="${s}"${s===oStat?" selected":""}>${esc(LABEL[s]||spaced(s))}</option>`).join("")}</select>
-      <input type="number" id="oto" min="0" max="${CAP}" value="${oTo}" aria-label="Raise to" style="width:60px"><button class="ui" id="oadd">Add Step</button></div></div>
+      <input type="number" id="oto" min="0" max="${capOf(oStat)}" value="${oTo}" aria-label="Raise to" style="width:60px"><button class="ui" id="oadd">Add Step</button></div></div>
     <div class="p">${rows||`<p class="empty">No steps yet. Press Auto Order, or add your own.</p>`}
       ${steps.length&&left.length?`<p class="note" style="margin-top:6px">Not in the order yet: ${left.map(s=>`${esc(SHORT[s])} ${b.stats[s]}`).join(", ")}</p>`:""}</div>`;
 }
@@ -445,7 +447,7 @@ function render(){
   [...document.querySelectorAll(".list")].forEach((l,i)=>l.scrollTop=tops[i]||0);
   if(aid&&$(aid)){$(aid).focus();try{if(pos!=null)$(aid).setSelectionRange(pos,pos)}catch{}}
 }
-function setStat(s,v){b.stats[s]=Math.max(raceMin(s),Math.min(CAP,Math.floor(+v||0)))}
+function setStat(s,v){b.stats[s]=Math.max(raceMin(s),Math.min(capOf(s),Math.floor(+v||0)))}
 async function copyCode(){try{await navigator.clipboard.writeText("LBDC1:"+encode(b));toast("Share code copied")}catch{tab="Share";render();toast("Copy it from the box")}}
 
 function bind(){
@@ -472,7 +474,7 @@ function bind(){
     if(el.id==="all"){f[tab].all=el.checked;return render()}
     if(el.dataset.hide){const h=f[tab].hide;el.checked?h.delete(el.dataset.hide):h.add(el.dataset.hide);return render()}
     if(el.id==="ostat"){oStat=el.value;return}
-    if(el.id==="oto"){oTo=Math.max(0,Math.min(CAP,Math.floor(+el.value||0)));return}
+    if(el.id==="oto"){oTo=Math.max(0,Math.min(capOf(oStat),Math.floor(+el.value||0)));return}
     if(["code","imp","sname","q","q2"].includes(el.id))return;
     snap();
     if(el.dataset.s)setStat(el.dataset.s,el.value);
@@ -497,7 +499,7 @@ function bind(){
     if(el.id==="clear2")return fresh();
     if(el.id==="oauto"){snap();b.order=autoOrder();render();return toast(b.order.length?`${b.order.length} steps`:"Add talents and set your stats first")}
     if(el.id==="oclear"){snap();b.order=[];render();return toast("Order cleared. Undo brings it back")}
-    if(el.id==="oadd"){oStat=$("ostat").value;oTo=Math.max(0,Math.min(CAP,Math.floor(+$("oto").value||0)));snap();b.order.push({stat:oStat,to:oTo});return render()}
+    if(el.id==="oadd"){oStat=$("ostat").value;oTo=Math.max(0,Math.min(capOf(oStat),Math.floor(+$("oto").value||0)));snap();b.order.push({stat:oStat,to:oTo});return render()}
     if(el.dataset.up||el.dataset.down||el.dataset.rm){const i=+(el.dataset.up||el.dataset.down||el.dataset.rm),o=b.order;snap();if(el.dataset.rm)o.splice(i,1);else{const j=el.dataset.up?i-1:i+1;if(o[j])[o[i],o[j]]=[o[j],o[i]]}return render()}
     if(el.id==="copy2")return copyCode();
     if(el.id==="copy"){navigator.clipboard.writeText($("code").value).then(()=>toast("Code copied"),()=>{$("code").select();toast("Press Ctrl+C to copy")});return}
