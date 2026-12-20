@@ -116,6 +116,19 @@ textarea{width:100%;min-height:80px;font:12px/1.35 ui-monospace,Consolas,monospa
 .toast.show{opacity:1}
 @media(prefers-reduced-motion:reduce){.toast,.tip{transition:none}}
 footer{text-align:center;color:#7f877d;font-size:12px;margin-top:14px}
+
+/* Deepwoken look: the faint diagonal weave every dark panel has, and the small corner brackets. */
+:root{--tex:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='8'%3E%3Cpath d='M0 0l8 8M8 0L0 8' stroke='%23fff' stroke-opacity='.045'/%3E%3C/svg%3E");--tex-light:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='8'%3E%3Cpath d='M0 0l8 8M8 0L0 8' stroke='%23000' stroke-opacity='.05'/%3E%3C/svg%3E");--corners:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='9'%3E%3Cpath d='M.5 9V.5H9' fill='none' stroke='%23d8d7ca'/%3E%3Crect x='2' y='2' width='2' height='2' fill='%23d8d7ca'/%3E%3C/svg%3E") left top/9px no-repeat,url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='9'%3E%3Cpath d='M0 .5h8.5V9' fill='none' stroke='%23d8d7ca'/%3E%3Crect x='5' y='2' width='2' height='2' fill='%23d8d7ca'/%3E%3C/svg%3E") right top/9px no-repeat,url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='9'%3E%3Cpath d='M.5 0v8.5H9' fill='none' stroke='%23d8d7ca'/%3E%3Crect x='2' y='5' width='2' height='2' fill='%23d8d7ca'/%3E%3C/svg%3E") left bottom/9px no-repeat,url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='9'%3E%3Cpath d='M0 8.5h8.5V0' fill='none' stroke='%23d8d7ca'/%3E%3Crect x='5' y='5' width='2' height='2' fill='%23d8d7ca'/%3E%3C/svg%3E") right bottom/9px no-repeat;--corners-dark:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='9'%3E%3Cpath d='M.5 9V.5H9' fill='none' stroke='%235c5b52'/%3E%3Crect x='2' y='2' width='2' height='2' fill='%235c5b52'/%3E%3C/svg%3E") left top/9px no-repeat,url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='9'%3E%3Cpath d='M0 .5h8.5V9' fill='none' stroke='%235c5b52'/%3E%3Crect x='5' y='2' width='2' height='2' fill='%235c5b52'/%3E%3C/svg%3E") right top/9px no-repeat,url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='9'%3E%3Cpath d='M.5 0v8.5H9' fill='none' stroke='%235c5b52'/%3E%3Crect x='2' y='5' width='2' height='2' fill='%235c5b52'/%3E%3C/svg%3E") left bottom/9px no-repeat,url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='9'%3E%3Cpath d='M0 8.5h8.5V0' fill='none' stroke='%235c5b52'/%3E%3Crect x='5' y='5' width='2' height='2' fill='%235c5b52'/%3E%3C/svg%3E") right bottom/9px no-repeat}
+html,body{background:var(--tex),radial-gradient(#18221a,#04100d) fixed}
+.tabs{background:var(--corners),var(--tex),#0b0b0b;border:3px double #b9b8ab;padding:5px}
+.tabs button{background:var(--tex),linear-gradient(#1c1c1c,#0b0b0b);border-color:#8a897f}
+.tabs button[aria-selected=true]{background:var(--corners-dark),var(--tex-light),var(--panel)}
+.dark{background:var(--corners),var(--tex),linear-gradient(#141414,#0b0b0b)}
+.fl summary,.fl div,.box{background:var(--tex),#141414}
+.rh{background:var(--corners),var(--tex),linear-gradient(#202020,#0c0c0c)}
+.db:not(.blue):not(.green){background:var(--tex),var(--btn)}
+.p{background:var(--corners-dark),var(--tex-light),var(--panel)}
+.tip{background:var(--corners-dark),var(--tex-light),#e6e1c8}
 </style>
 </head>
 <body>
