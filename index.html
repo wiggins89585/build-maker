@@ -302,6 +302,9 @@ let tt;function toast(t){const el=$("toast");el.textContent=t;el.classList.add("
 const reqKey=k=>String(k).replace(/\s+/g,"");
 const wepOf=n=>(D.weapons||[]).find(w=>w.name===n)||null;
 const shieldOf=n=>(D.shields||[]).find(x=>x.name===n)||null;
+// Weapon scaling (dev's weapons.json): each point in a scaling stat adds (value / 10)% damage.
+const scaleOf=(w,p)=>1+Object.entries(w.scaling||{}).reduce((a,[k,v])=>a+val(reqKey(k),p)*v,0)/1000;
+const scaleText=w=>Object.entries(w.scaling||{}).map(([k,v])=>`${SHORT[reqKey(k)]||k} ${v}`).join(", ");
 function itemReqs(it,p){return Object.entries((it&&it.requirements)||{}).map(([k,n])=>{const s=reqKey(k);return{s,n,ok:val(s,p)>=n,t:`${n} ${SHORT[s]||k}`}})}
 const itemMet=(it,p)=>itemReqs(it,p).every(r=>r.ok);
 
@@ -352,17 +355,18 @@ function listBody(kind,list,p,side){
     return section(side+kind+g,spaced(g),kind==="Mantras"?"mt":"r-"+g,body)}).join("");
 }
 const FICON=`<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M3 6h18M6 12h12M10 18h4"/></svg>`;
-// Summary sections like the original builder's, from what talents add (the game's base values aren't in its data).
+// Summary sections like the original builder's: base values (given by the user, may be off) plus what talents add.
+const BASE_RES={Health:123,Posture:18,Ether:120,Reservoir:354};
+// From stats and power (given by the user): +2 HP per power (game's PowerHealthPerLevel), +0.25 HP per FTD, +2 ether per INT, +1.5 per CHA.
+const statRows=(k,p)=>{const st=s=>b.stats[s]||0;return({Health:[[`Power ${p}`,2*p],[`Fortitude ${st("Fortitude")}`,0.25*st("Fortitude")]],Ether:[[`Intelligence ${st("Intelligence")}`,2*st("Intelligence")],[`Charisma ${st("Charisma")}`,1.5*st("Charisma")]]}[k]||[]).filter(([,v])=>v)};
 function bonusSections(){
-  const from={},bo=bonuses(from),ms=mantraSlots();
+  const from={},bo=bonuses(from),ms=mantraSlots(),pw=power();
   const sign=(v,k)=>`${v>0?"+":""}${Math.round(v*10)/10}${/ %$/.test(k)?"%":""}`;
-  const big=k=>`<div class="p sc"><div class="sct"><span>${esc(k)}</span><b>${sign(bo[k]||0,k)}</b></div>${(from[k]||[]).map(([n,v])=>`<div class="kv"><span>${esc(n)}</span><b>${sign(v,k)}</b></div>`).join("")||`<div class="kv"><span>No talents add this yet.</span><b></b></div>`}</div>`;
+  const big=k=>`<div class="p sc"><div class="sct"><span>${esc(k)}</span><b>${Math.round((BASE_RES[k]+statRows(k,pw).reduce((a,[,v])=>a+v,0)+(bo[k]||0))*10)/10}</b></div><div class="kv"><span>Base</span><b>${BASE_RES[k]}</b></div>${statRows(k,pw).map(([n,v])=>`<div class="kv"><span>${esc(n)}</span><b>${sign(v,k)}</b></div>`).join("")}${(from[k]||[]).map(([n,v])=>`<div class="kv"><span>${esc(n)}</span><b>${sign(v,k)}</b></div>`).join("")}</div>`;
   const MAIN=["Health","Posture","Ether","Reservoir"];
   const rest=Object.keys(bo).filter(k=>!MAIN.includes(k)&&!/Mantra Slot$/.test(k)).sort();
-  return`<div class="sh">Defensive <small>from talents</small></div><div class="g2">${big("Health")}${big("Posture")}</div>
-    <div class="sh">Resources <small>from talents</small></div><div class="g2">${big("Ether")}${big("Reservoir")}</div>
-    <div class="sh">Other</div><div class="p sc">${rest.map(k=>`<div class="kv" title="${esc((from[k]||[]).map(([n,v])=>n+" "+sign(v,k)).join(", "))}"><span>${esc(k.replace(/ %$/,""))}</span><b>${sign(bo[k],k)}</b></div>`).join("")}
-      <div class="kv"><span>Mantra slots</span><b>${ms.total!==null?`${ms.usedTotal} / ${ms.total}`:`+${ms.extra} from talents`}</b></div></div>`;
+  return`<div class="sh">Health &amp; resources <small>base values are approximate</small></div><div class="g2">${big("Health")}${big("Posture")}${big("Ether")}${big("Reservoir")}</div>
+    ${rest.length?`<div class="sh">Other bonuses</div><div class="p sc">${rest.map(k=>`<div class="kv" title="${esc((from[k]||[]).map(([n,v])=>n+" "+sign(v,k)).join(", "))}"><span>${esc(k.replace(/ %$/,""))}</span><b>${sign(bo[k],k)}</b></div>`).join("")}</div>`:""}`;
 }
 // Obtained mantras like the original builder: each slot type with its count, and the mantras sitting in it.
 function obtainedMantras(p){
@@ -461,13 +465,14 @@ function weaponSummary(p){
   for(const n in w.fightingStyles||{})st.push([n,w.fightingStyles[n]]);
   const reqs=itemReqs(w,p),c=w.critical,shReqs=itemReqs(sh,p),gun=w.rangeStudsWithBullet!=null;
   const line=(k,f)=>`<tr><td>${k}</td>${st.map(([,x])=>`<td>${f(x)}</td>`).join("")}</tr>`;
-  const moves=`<table class="wt"><tr><th>${st.length>1?"Stance":"Swings"}</th>${st.length>1?st.map(([n])=>`<th>${esc(n)}</th>`).join(""):"<th></th>"}</tr>
-    ${line("Swing speed",x=>x.swingSpeed)}${line("Combo",x=>x.comboHits+" hits")}${line("Combo damage",x=>r1(w.damage*x.comboHits))}
-    ${gun?"":line("Range",x=>x.rangeStuds+" studs")}${line("Rough DPS",x=>r1(w.damage/x.secondsToNextSwing[0]))}</table>`;
+  const sc=scaleOf(w,p),dmg=w.damage*sc,dps=x=>r1(dmg/x.secondsToNextSwing[0]),base=st[0][1];
+  // Fists only: one column per fighting style.
+  const moves=st.length>1?`<table class="wt"><tr><th>Style</th>${st.map(([n])=>`<th>${esc(n)}</th>`).join("")}</tr>
+    ${line("Swing speed",x=>x.swingSpeed)}${line("Range",x=>x.rangeStuds+" studs")}${line("Rough DPS",dps)}</table>`:"";
   return`<div class="sh">Weapon <small class="r-${esc(w.rarity||"Common")}">${esc([w.rarity,w.class,w.type].filter(Boolean).join(" "))}</small></div>${pick}
-    <div class="g2">${card("Damage per M1",w.damage,row("Into guard break",r1(w.damage*1.25))+row("Penetration",w.penetrationPercent+"%")+(c?row("Critical",`${c.hits} × ${c.damagePerHit} = ${r1(c.hits*c.damagePerHit)}`)+row("Guard breaks",c.breaksGuard?"Yes":"No"):"")+row("Weight",w.weight)+(gun?row("Range loaded",w.rangeStudsWithBullet+" studs")+row("Range empty",w.rangeStudsWithoutBullet+" studs"):""))}
-      ${card("Can use",reqs.every(x=>x.ok)&&shReqs.every(x=>x.ok)?"Yes":"Not yet",(reqs.concat(shReqs).map(x=>row("Requires",esc(x.t),x.ok?"y":"n")).join(""))||row("Requires","nothing"))}</div>
-    <div class="p">${moves}<p class="note">Damage per M1 is the weapon's base damage per hit. The game files have no stat scaling for weapons, so armour, talents and buffs aren't counted. Rough DPS is that over the time between swings.</p></div>
+    <div class="g2">${card("Damage per M1",r1(dmg),row("Base damage",w.damage)+(w.scaling?row("Scaling",`${esc(scaleText(w))} = +${r1((sc-1)*100)}%`):"")+row("Into guard break",r1(dmg*1.25))+row("Vs NPCs",r1(dmg*(p+10)*0.0979))+row("Rough DPS",dps(base))+row("Penetration",w.penetrationPercent+"%")+(c?row("Critical",`${c.hits} × ${r1(c.damagePerHit*sc)} = ${r1(c.hits*c.damagePerHit*sc)}`)+row("Guard breaks",c.breaksGuard?"Yes":"No"):""))}
+      ${card("Can use",reqs.every(x=>x.ok)&&shReqs.every(x=>x.ok)?"Yes":"Not yet",((reqs.concat(shReqs).map(x=>row("Requires",esc(x.t),x.ok?"y":"n")).join(""))||row("Requires","nothing"))+row("Swing speed",base.swingSpeed)+(gun?row("Range loaded",w.rangeStudsWithBullet+" studs")+row("Range empty",w.rangeStudsWithoutBullet+" studs"):row("Range",base.rangeStuds+" studs"))+row("Weight",w.weight))}</div>
+    <div class="p">${moves}<p class="note">Damage per M1 is the weapon's base damage plus scaling from your stats (each point adds scaling ÷ 10 %). Rough DPS is damage over a couple of seconds and might be slightly inaccurate.</p></div>
     ${sh?`<div class="p"><b>${esc(sh.name)}</b><p class="note">${esc(sh.description||"")}</p></div>`:""}`;
 }
 
@@ -480,16 +485,13 @@ function summaryPane(){
   const row=(k,v,cls="")=>`<div class="kv ${cls}"><span>${k}</span><b>${v}</b></div>`;
   const needed=ALL.filter(s=>need[s]),met=needed.filter(s=>(b.stats[s]||0)>=need[s]);
   const needRows=needed.map(s=>row(esc(LABEL[s]||spaced(s)),`${b.stats[s]||0} / ${need[s]}`,met.includes(s)?"y":"n")).join("");
-  return`<div class="p"><label for="notes" class="sn">Notes</label><textarea id="notes" placeholder="Notes...">${esc(b.notes||"")}</textarea></div>
-    <div class="sh">Build</div>
+  const ms=mantraSlots();
+  return`<div class="sh">Build</div>
     <div class="g2">${card("Power",p,row("Your picks need",needPow,needPow>p?"n":"y")+row("Points left",maxTotal()-total()))}
-      ${card("Talents",talents.length,RORDER.map(r=>row(`<span class="r-${r}">${r}</span>`,talents.filter(e=>e.rarity===r).length)).join("")+row("Mantras",mantras.length))}</div>
-    ${weaponSummary(p)}
+      ${card("Talents",talents.length,RORDER.filter(r=>talents.some(e=>e.rarity===r)).map(r=>row(`<span class="r-${r}">${r}</span>`,talents.filter(e=>e.rarity===r).length)).join("")+row("Mantras",mantras.length)+row("Mantra slots",ms.total!==null?`${ms.usedTotal} / ${ms.total}`:`+${ms.extra} from talents`))}</div>
     ${bonusSections()}
-    <div class="sh">Requirements</div>
-    ${card("Stats needed",needed.length?`${met.length} / ${needed.length}`:"-",needRows||`<p class="empty">Add talents to see this.</p>`)}
-    <div class="sh">Not met yet <small>${unmet.length}</small></div>
-    <div class="list">${unmet.map(e=>rowHtml(e,p)).join("")||`<p class="empty">Every pick is met.</p>`}</div>`;
+    ${weaponSummary(p)}
+    <div class="p"><label for="notes" class="sn">Notes</label><textarea id="notes" placeholder="Notes...">${esc(b.notes||"")}</textarea></div>`;
 }
 
 // Weapons tab: every weapon by type on the left (warning mark = your stats don't meet it), the picked one in full on the right.
@@ -497,13 +499,13 @@ const wf={q:"",usable:false};
 function weaponDetail(w,p){
   if(!w)return`<p class="empty">Pick a weapon on the left. Click it again to remove it.</p>`;
   const kv=(k,v,cls="")=>`<div class="kv ${cls}"><span>${k}</span><b>${v}</b></div>`;
-  const swings=(title,s)=>kv(`<b>${esc(title)}</b>`,"")+kv("Swing speed",s.swingSpeed)+kv("Combo",s.comboHits+" hits")+(s.rangeStuds!=null?kv("Range",s.rangeStuds+" studs"):"");
+  const swings=(title,s)=>kv(`<b>${esc(title)}</b>`,"")+kv("Swing speed",s.swingSpeed)+(s.rangeStuds!=null?kv("Range",s.rangeStuds+" studs"):"");
   const reqs=itemReqs(w,p),c=w.critical;
   let moves=swings(w.fightingStyles?"Base":"Swings",w.stances?w.stances.twoHanded:w);
   for(const n in w.fightingStyles||{})moves+=swings(n,w.fightingStyles[n]);
   return`${kv(`<b class="r-${esc(w.rarity||"Common")}">${esc(w.name)}</b>`,esc([w.rarity,w.class,w.type].filter(Boolean).join(" ")))}
     ${w.description?`<p class="note">${esc(w.description)}</p>`:""}
-    ${kv("Damage",w.damage)}${kv("Penetration",w.penetrationPercent+"%")}${kv("Weight",w.weight)}
+    ${kv("Damage",w.damage)}${w.scaling?kv("Scaling",esc(scaleText(w))+` (yours: ${Math.round(w.damage*scaleOf(w,p)*10)/10})`):""}${kv("Penetration",w.penetrationPercent+"%")}${kv("Weight",w.weight)}
     ${w.rangeStudsWithBullet!=null?kv("Range (loaded)",w.rangeStudsWithBullet+" studs")+kv("Range (empty)",w.rangeStudsWithoutBullet+" studs"):""}
     ${reqs.length?reqs.map(r=>kv("Requires",(r.ok?"✓ ":"")+esc(r.t),r.ok?"y":"n")).join(""):kv("Requires","nothing")}
     ${moves}
