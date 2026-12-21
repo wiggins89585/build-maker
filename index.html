@@ -465,7 +465,7 @@ function weaponSummary(p){
     ${line("Swing speed",x=>x.swingSpeed)}${line("Combo",x=>x.comboHits+" hits")}${line("Combo damage",x=>r1(w.damage*x.comboHits))}
     ${gun?"":line("Range",x=>x.rangeStuds+" studs")}${line("Rough DPS",x=>r1(w.damage/x.secondsToNextSwing[0]))}</table>`;
   return`<div class="sh">Weapon <small class="r-${esc(w.rarity||"Common")}">${esc([w.rarity,w.class,w.type].filter(Boolean).join(" "))}</small></div>${pick}
-    <div class="g2">${card("Damage per M1",w.damage,row("Into guard break",r1(w.damage*1.25))+row("Penetration",w.penetrationPercent+"%")+(c?row("Critical",`${c.hits} × ${c.damagePerHit} = ${r1(c.hits*c.damagePerHit)}`)+row("Breaks guard",c.breaksGuard?"Yes":"No"):"")+row("Weight",w.weight)+(gun?row("Range loaded",w.rangeStudsWithBullet+" studs")+row("Range empty",w.rangeStudsWithoutBullet+" studs"):""))}
+    <div class="g2">${card("Damage per M1",w.damage,row("Into guard break",r1(w.damage*1.25))+row("Penetration",w.penetrationPercent+"%")+(c?row("Critical",`${c.hits} × ${c.damagePerHit} = ${r1(c.hits*c.damagePerHit)}`)+row("Guard breaks",c.breaksGuard?"Yes":"No"):"")+row("Weight",w.weight)+(gun?row("Range loaded",w.rangeStudsWithBullet+" studs")+row("Range empty",w.rangeStudsWithoutBullet+" studs"):""))}
       ${card("Can use",reqs.every(x=>x.ok)&&shReqs.every(x=>x.ok)?"Yes":"Not yet",(reqs.concat(shReqs).map(x=>row("Requires",esc(x.t),x.ok?"y":"n")).join(""))||row("Requires","nothing"))}</div>
     <div class="p">${moves}<p class="note">Damage per M1 is the weapon's base damage per hit. The game files have no stat scaling for weapons, so armour, talents and buffs aren't counted. Rough DPS is that over the time between swings.</p></div>
     ${sh?`<div class="p"><b>${esc(sh.name)}</b><p class="note">${esc(sh.description||"")}</p></div>`:""}`;
@@ -507,7 +507,7 @@ function weaponDetail(w,p){
     ${w.rangeStudsWithBullet!=null?kv("Range (loaded)",w.rangeStudsWithBullet+" studs")+kv("Range (empty)",w.rangeStudsWithoutBullet+" studs"):""}
     ${reqs.length?reqs.map(r=>kv("Requires",(r.ok?"✓ ":"")+esc(r.t),r.ok?"y":"n")).join(""):kv("Requires","nothing")}
     ${moves}
-    ${c?kv(`<b>Critical</b>`,"")+kv("Hits",`${c.hits} × ${c.damagePerHit}`)+kv("Breaks guard",c.breaksGuard?"Yes":"No"):""}
+    ${c?kv(`<b>Critical</b>`,"")+kv("Hits",`${c.hits} × ${c.damagePerHit}`)+kv("Guard breaks",c.breaksGuard?"Yes":"No"):""}
     ${w.sellValue!=null?kv("Sells for",w.sellValue):""}`;
 }
 function weaponsPane(){
