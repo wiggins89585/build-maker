@@ -320,7 +320,7 @@ function statsPane(){
   const next=p>=maxP()?0:free()+p*ppp()+1-t; // power p needs more than free+(p-1)*ppp points
   const rows=list=>`<div class="st"><span class="h">Current</span>${list.map(s=>{const v=b.stats[s]||0,n=need[s]||0;const rm=raceMin(s);return`<label for="st-${s}" title="${esc(D.statInfo[s]||"")}">${esc(LABEL[s]||s)}${rm?` <small class="note">+${rm} race</small>`:""}${n>v?` <small class="needs" title="Your chosen talents need ${n}">needs ${n}</small>`:""}</label><input type="number" min="${rm}" max="${capOf(s)}" id="st-${s}" data-s="${s}" value="${v}">`}).join("")}</div>`;
   const sel=(id,list,v,attrs="")=>`<select id="${id}" ${attrs}>${["None",...list].map(o=>`<option${o===v?" selected":""}>${esc(o)}</option>`).join("")}</select>`;
-  return`<div class="p lab"><label for="race">Race</label>${sel("race",D.races,b.race)}<label for="oath">Oath</label>${sel("oath",D.cards.filter(e=>e.kind==="Oath").map(e=>e.name.replace(/^Oath: /,"")),b.oath.replace(/^Oath: /,""))}<label for="murmur">Murmur</label>${sel("murmur",D.cards.filter(e=>e.kind==="Murmur").map(e=>e.name),b.murmur)}<label for="weapon">Weapon</label>${sel("weapon",(D.weapons||[]).map(w=>w.name).sort(),b.weapon)}</div>
+  return`<div class="p lab"><label for="race">Race</label>${sel("race",D.races,b.race)}<label for="oath">Oath</label>${sel("oath",D.cards.filter(e=>e.kind==="Oath").map(e=>e.name.replace(/^Oath: /,"")),b.oath.replace(/^Oath: /,""))}<label for="murmur">Murmur</label>${sel("murmur",D.cards.filter(e=>e.kind==="Murmur").map(e=>e.name.replace(/^Murmur: /,"")),b.murmur.replace(/^Murmur: /,""))}<label for="weapon">Weapon</label>${sel("weapon",(D.weapons||[]).map(w=>w.name).sort(),b.weapon)}</div>
     <div class="g2"><div class="p pw"><b>Power:</b> ${p}<br><b>Next Power:</b> ${next?`${next} point${next>1?"s":""}`:"max"}<i>${esc(quote)}</i></div><div class="p">${rows(WEAPONS)}</div></div>
     <div class="g2"><div class="p">${rows(BASE)}</div><div class="p">${rows(ATT)}</div></div>
     <div class="g2"><div class="p bf">${b.boons.map((v,i)=>`<label for="boon${i}">Boon ${i+1}</label>${sel("boon"+i,Object.keys(D.boons),v,`data-k="boons" data-i="${i}"`)}`).join("")}</div><div class="p bf">${b.flaws.map((v,i)=>`<label for="flaw${i}">Flaw ${i+1}</label>${sel("flaw"+i,Object.keys(D.flaws),v,`data-k="flaws" data-i="${i}"`)}`).join("")}</div></div>
@@ -630,6 +630,7 @@ function bind(){
     else if(el.dataset.k)b[el.dataset.k][+el.dataset.i]=el.value;
     else if(el.id==="race")setRace(el.value);
     else if(el.id==="oath")b.oath=el.value==="None"?"None":"Oath: "+el.value;
+    else if(el.id==="murmur")b.murmur=el.value==="None"?"None":"Murmur: "+el.value;
     else if(el.id)b[el.id]=el.value;
     render();
   });
