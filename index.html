@@ -75,6 +75,12 @@ select option{background:#ecebe0;color:#202020}
 .fl summary::after{content:"";margin-left:auto;width:7px;height:7px;border:solid #ddd;border-width:0 2px 2px 0;transform:rotate(45deg) translate(-2px,-2px)}
 .fl[open] summary::after{transform:rotate(-135deg) translate(-2px,-2px)}
 .fl div{background:#141414;border:3px double #b9b8ab;border-top:0;padding:6px 8px;display:grid;gap:3px}
+.fl div.fg{grid-template-columns:1fr 1fr;gap:4px;padding:7px}
+.fb{background:#2b2b2a;border:1px solid #4d4c47;border-radius:4px;min-height:26px;font-size:12px;font-weight:700;letter-spacing:.3px;display:flex;align-items:center;justify-content:center;gap:4px;cursor:pointer;opacity:.75}
+.fb:hover{filter:brightness(1.3);opacity:1}
+.fb.on{background:#f4f3ee;border-color:#fff;color:#141414!important;opacity:1}
+.fb.on:hover{filter:none}
+.fcount{background:#3a8fd9;color:#fff;border-radius:50%;min-width:16px;height:16px;font-size:11px;font-weight:700;display:inline-flex;align-items:center;justify-content:center}
 .chk{display:flex;gap:6px;align-items:center;color:#e5e3d5;font-weight:400;font-size:13px;min-height:24px;cursor:pointer}
 .chk input{accent-color:var(--accent);width:15px;height:15px}
 .list{max-height:62vh;overflow-y:auto;scrollbar-gutter:stable;padding-right:2px}
@@ -197,9 +203,15 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const spaced=s=>String(s).replace(/([a-z])([A-Z])/g,"$1 $2");
 let D,byId={},LOCK={},b,tab="Stats",undo=[],redo=[],quote=QUOTES[Math.floor(Math.random()*QUOTES.length)];
-const fs=()=>({q:"",q2:"",all:false,hide:new Set(),open:{}}),f={Talents:fs(),Mantras:fs()},closed=new Set();
+const fs=()=>({q:"",q2:"",all:false,hide:new Set(),open:{},stat:new Set(),rar:new Set()}),f={Talents:fs(),Mantras:fs()},closed=new Set();
 const newBuild=()=>({stats:{},chosen:{},race:"None",oath:"None",murmur:"None",weapon:"None",shield:"None",boons:["None","None"],flaws:["None","None","None"],order:[],notes:""});
 const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch{return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
+// Filter buttons: a lit stat shows only cards that need one of the lit stats (ATT = any attunement, WEP = any weapon stat);
+// a lit rarity shows only the lit rarities. Nothing lit = no filter.
+const FSTATS=[["Strength","STR","#e8737b"],["Fortitude","FTD","#d0a27c"],["Agility","AGI","#62c98f"],["Intelligence","INT","#7896f2"],["Willpower","WIL","#b98ce8"],["Charisma","CHA","#eda066"],["ATT","ATT","#a3d3f2"],["WEP","WEP","#cde38f"]];
+const FGROUP={ATT:["Flamecharm","Frostdraw","Thundercall","Galebreathe","Shadowcast"],WEP:["HeavyWeapon","MediumWeapon","LightWeapon"]};
+const RCOL={Common:"var(--common)",Rare:"var(--rare)",Legendary:"var(--legendary)",Oath:"var(--oath)",Murmur:"var(--murmur)"};
+const needsStat=(e,set)=>{if(!set.size)return true;const r=e.req||{};return[...set].some(k=>(FGROUP[k]||[k]).some(s=>r[s]))};
 
 // Share code format: LBDC1: + this JSON.
 function encode(x){return JSON.stringify({stats:x.stats,chosen:Object.keys(x.chosen).filter(k=>x.chosen[k]).sort(),race:x.race,oath:x.oath,murmur:x.murmur,boons:x.boons,flaws:x.flaws,order:x.order,notes:x.notes||undefined,weapon:x.weapon!=="None"?x.weapon:undefined,shield:x.shield!=="None"?x.shield:undefined})}
@@ -305,7 +317,8 @@ const shieldOf=n=>(D.shields||[]).find(x=>x.name===n)||null;
 // Weapon scaling (dev's weapons.json): each point in a scaling stat adds (value / 10)% damage.
 const scaleOf=(w,p)=>1+Object.entries(w.scaling||{}).reduce((a,[k,v])=>a+val(reqKey(k),p)*v,0)/1000;
 const scaleText=w=>Object.entries(w.scaling||{}).map(([k,v])=>`${SHORT[reqKey(k)]||k} ${v}`).join(", ");
-function itemReqs(it,p){return Object.entries((it&&it.requirements)||{}).map(([k,n])=>{const s=reqKey(k);return{s,n,ok:val(s,p)>=n,t:`${n} ${SHORT[s]||k}`}})}
+// Khan's -3: Khan lowers weapon requirements by 3, never below 1.
+function itemReqs(it,p){return Object.entries((it&&it.requirements)||{}).map(([k,n])=>{const s=reqKey(k);if(b.race==="Khan"&&s!=="Power")n=Math.max(1,n-3);return{s,n,ok:val(s,p)>=n,t:`${n} ${SHORT[s]||k}`}})}
 const itemMet=(it,p)=>itemReqs(it,p).every(r=>r.ok);
 
 function neededStats(){
@@ -374,22 +387,23 @@ function obtainedMantras(p){
   const box=`<div class="box mb">${SLOT_TYPES.map(t=>`<div class="mh ${ms.used[t]>=ms.cap[t]&&ms.cap[t]?"full":""}"><span>${t}</span><i></i><b>${ms.used[t]}/${ms.cap[t]}</b></div>${rows(ms.placed[t])}`).join("")}${ms.overList.length?`<div class="mh full"><span>No free slot</span><i></i></div>${rows(ms.overList)}`:""}</div>`;
   return box+(ms.usedTotal?"":`<p class="empty">Click a mantra on the left to add it. Click again to remove.</p>`);
 }
+const fb=(k,label,col,on)=>`<button type="button" class="fb${on?" on":""}" data-ff="${esc(k)}" aria-pressed="${on}" style="color:${col}">${label}</button>`;
 function listPane(kind){
   const st=f[kind],p=power();
   const kinds=kind==="Mantras"?["Mantra"]:["Talent","Oath","Oath Talent","Murmur","Murmur Talent"];
-  const pool=D.cards.filter(e=>kinds.includes(e.kind)&&!st.hide.has(e.rarity));
+  const pool=D.cards.filter(e=>kinds.includes(e.kind)&&(!st.rar.size||st.rar.has(e.rarity))&&needsStat(e,st.stat));
   const has=q=>e=>!q||(e.name+" "+e.desc+" "+e.cls).toLowerCase().includes(q.toLowerCase());
   const avail=pool.filter(e=>!isOn(e)&&has(st.q)(e)&&(st.all||statsMet(e,p)));
   const mine=pool.filter(e=>isOn(e)&&has(st.q2)(e));
   const counts=list=>`<div class="rc">${["Common","Rare","Legendary"].map(r=>`<span class="r-${r}" title="${r}">${list.filter(e=>e.rarity===r).length}</span>`).join("")}</div>`;
   const rars=[...new Set(D.cards.filter(e=>kinds.includes(e.kind)).map(e=>e.rarity))];
-  const filters=(side,extra)=>`<details class="fl"${st.open[side]?" open":""}><summary data-fl="${side}">${FICON}Filters</summary><div>${extra}${rars.map(r=>`<label class="chk"><input type="checkbox" data-hide="${esc(r)}"${st.hide.has(r)?"":" checked"}>Show ${esc(r)}</label>`).join("")}</div></details>`;
+  const filters=(side,extra)=>`<details class="fl"${st.open[side]?" open":""}><summary data-fl="${side}">${FICON}Filters${(n=>n?`<span class="fcount">${n}</span>`:"")(st.stat.size+st.rar.size+(side==="a"&&st.all?1:0))}</summary><div class="fg">${extra}${FSTATS.map(([k,l,c])=>fb("s:"+k,l,c,st.stat.has(k))).join("")}${rars.map(r=>fb("r:"+r,esc(r).toUpperCase(),RCOL[r]||"#ddd",st.rar.has(r))).join("")}</div></details>`;
   const one=kind==="Mantras"?"mantra":"talent";
   return`<div class="cols">
     <div class="p col"><div class="ch">Obtainable ${kind}<small>${avail.length}</small></div>${counts(avail)}
       <input type="search" id="q" placeholder="Search..." value="${esc(st.q)}" aria-label="Search obtainable ${kind}">
-      ${filters("a",`<label class="chk"><input type="checkbox" id="all"${st.all?" checked":""}>Show locked</label>`)}
-      <div class="list">${listBody(kind,avail,p,"a")||`<p class="empty">${st.all?"Nothing matches.":p<1?"You're at Power 0, so no cards yet. Add stat points on the Stats tab, or tick Show locked under Filters.":"Nothing you can take with these stats yet. Tick Show locked under Filters to see everything."}</p>`}</div></div>
+      ${filters("a",fb("all","LOCKED","#ddd",st.all))}
+      <div class="list">${listBody(kind,avail,p,"a")||`<p class="empty">${st.all?"Nothing matches.":p<1?"You're at Power 0, so no cards yet. Add stat points on the Stats tab, or turn on LOCKED under Filters.":"Nothing you can take with these stats yet. Turn on LOCKED under Filters to see everything."}</p>`}</div></div>
     ${kind==="Mantras"?`<div class="p col"><div class="ch">Obtained Mantras<small>${mine.length}</small></div>${obtainedMantras(p)}</div>`:`<div class="p col"><div class="ch">Obtained ${kind}<small>${mine.length}</small></div>${counts(mine)}
       <input type="search" id="q2" placeholder="Search..." value="${esc(st.q2)}" aria-label="Search obtained ${kind}">
       ${filters("m","")}
@@ -621,7 +635,6 @@ function bind(){
     const el=ev.target;
     if(el.id==="all"){f[tab].all=el.checked;return render()}
     if(el.id==="wusable"){wf.usable=el.checked;return render()}
-    if(el.dataset.hide){const h=f[tab].hide;el.checked?h.delete(el.dataset.hide):h.add(el.dataset.hide);return render()}
     if(el.id==="ostat"){oStat=el.value;return}
     if(el.id==="oto"){oTo=Math.max(0,Math.min(capOf(oStat),Math.floor(+el.value||0)));return}
     if(["code","imp","sname","q","q2","wq"].includes(el.id))return;
@@ -639,6 +652,7 @@ function bind(){
   pane.addEventListener("click",ev=>{
     const sm=ev.target.closest("summary[data-fl]");if(sm){ev.preventDefault();const o=f[tab].open;o[sm.dataset.fl]=!o[sm.dataset.fl];return render()}
     const el=ev.target.closest("button");if(!el)return;
+    if(el.dataset.ff){const st=f[tab],k=el.dataset.ff;if(k==="all")st.all=!st.all;else if(k.startsWith("s:")){const x=k.slice(2);st.stat.has(x)?st.stat.delete(x):st.stat.add(x)}else if(k.startsWith("r:")){const x=k.slice(2);st.rar.has(x)?st.rar.delete(x):st.rar.add(x)}return render()}
     if(el.dataset.id){
       if(ev.pointerType&&ev.pointerType!=="mouse"&&tapped!==el.dataset.id){tapped=el.dataset.id;return showTip(el)}
       tapped=null;return toggle(el.dataset.id);
